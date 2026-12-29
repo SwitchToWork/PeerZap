@@ -113,9 +113,10 @@ fun DevicesScreen(onBack: (() -> Unit)? = null) {
                         Text("Not seeing the other device?", style = PebbleType.row, color = pal.ink)
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "Check that both phones are on the same Wi-Fi, or near each other for Wi-Fi Direct, " +
-                                "and that \"Visible to nearby devices\" is on. Mobile data alone cannot reach " +
-                                "the other phone — neither phone has a route to it without a shared network.",
+                            "Check that both phones are on the same Wi-Fi, or near each other with Wi-Fi " +
+                                "switched on for Wi-Fi Direct, and that \"Visible to nearby devices\" is on. " +
+                                "Mobile data alone cannot reach the other phone — neither phone has a route " +
+                                "to it without a shared network or a direct link.",
                             style = PebbleType.body,
                             color = pal.muted,
                         )
