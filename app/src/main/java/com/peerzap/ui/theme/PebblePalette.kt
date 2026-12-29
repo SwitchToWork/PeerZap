@@ -1,7 +1,7 @@
 /**
  * Pebble's palette, as PeerZap wears it.
  *
- * The design system is PebbleTube's (Convx Project, GPL-3.0): a page is a wash of
+ * The design system is PebbleTube's (GPL-3.0): a page is a wash of
  * something, cards sit on it as flat slabs with a wide radius and no shadow, and
  * everything inside them is either ink, muted ink, or a hairline. The accent is
  * used sparingly and always as a *fill*: a switch, the chosen segment, a primary

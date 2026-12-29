@@ -32,7 +32,7 @@ No account, no ads, no tracking of its own: two phones find each other, one offe
 file, the other accepts, and the bytes go straight across.
 
 - **Author** — BonkerUnkil (Bonki), owned by MockUpToAlive · [Telegram](https://t.me/MockUpToAlive)
-- **Design language** — Convx Project · [SwitchToWork/Auris](https://github.com/SwitchToWork/Auris)
+- **Design language** — Pebble · [SwitchToWork/Auris](https://github.com/SwitchToWork/Auris)
 - **Licence** — GPL-3.0 · [License](LICENSE)
 
 ## Features
@@ -112,7 +112,7 @@ support group [@WorkFluentlySupport](https://t.me/WorkFluentlySupport).
 
 **Pebble** — the design language (palette, type scale, components), from
 [PebbleTube](https://github.com/SwitchToWork/PebbleTube) and
-[Auris](https://github.com/SwitchToWork/Auris) by **Convx Project**.
+[Auris](https://github.com/SwitchToWork/Auris).
 
 **OneGit Sans** — the typeface, bundled with Pebble.
 
