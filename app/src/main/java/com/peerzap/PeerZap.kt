@@ -295,6 +295,8 @@ object PeerZap {
             if (uiVisible) {
                 startEngine()
                 if (Store(app).qsCompat()) startQsCompat()
+                // Wi-Fi Direct discovery stops by itself after a while; keep it re-armed.
+                qsDirect?.ensureDiscovering()
             }
             refresh()
         } catch (_: Throwable) {

@@ -59,6 +59,12 @@ class QsWifiDirect(c: Context) {
 
     private var connectingAddress: String? = null
     private var onLinked: Runnable? = null
+    /** When discoverPeers was last issued, so a tick can re-arm it without hammering the radio. */
+    @Volatile
+    private var lastDiscoverAt = 0L
+    /** True once the framework says the P2P radio is enabled. */
+    @Volatile
+    private var p2pEnabled = false
     /** The peer's address on the direct link, once the group is formed. */
     @Volatile
     private var linkedPeerIp: String? = null
@@ -73,8 +79,16 @@ class QsWifiDirect(c: Context) {
     fun start() {
         if (started) return
         try {
+            val perm = if (Build.VERSION.SDK_INT >= 33) android.Manifest.permission.NEARBY_WIFI_DEVICES
+            else android.Manifest.permission.ACCESS_FINE_LOCATION
+            val granted = ctx.checkSelfPermission(perm) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            com.peerzap.qs.QsLog.add("direct", "start: " + perm.substringAfterLast('.') + " granted=" + granted)
+            if (!granted) return
             val m = ctx.getSystemService(Context.WIFI_P2P_SERVICE) as WifiP2pManager?
-            if (m == null) return
+            if (m == null) {
+                com.peerzap.qs.QsLog.add("direct", "no WifiP2pManager on this device")
+                return
+            }
             mgr = m
             ch = m.initialize(ctx, Looper.getMainLooper(), null)
             if (ch == null) return
@@ -83,6 +97,7 @@ class QsWifiDirect(c: Context) {
                 override fun onReceive(c: Context, i: Intent?) {
                     if (i == null || i.action == null) return
                     when (i.action) {
+                        WifiP2pManager.WIFI_P2P_STATE_CHANGED_ACTION -> onP2pStateChanged(i)
                         WifiP2pManager.WIFI_P2P_PEERS_CHANGED_ACTION ->
                             requestPeers()
                         WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION ->
@@ -120,6 +135,7 @@ class QsWifiDirect(c: Context) {
 
     fun discover() {
         if (mgr == null || ch == null) return
+        lastDiscoverAt = System.currentTimeMillis()
         try {
             mgr!!.discoverPeers(ch, object : ActionListener {
                 override fun onSuccess() {
@@ -128,13 +144,49 @@ class QsWifiDirect(c: Context) {
 
                 override fun onFailure(reason: Int) {
                     // reason 0 usually means a permission was refused (location on
-                    // older Android, NEARBY_WIFI_DEVICES on 13+)
-                    com.peerzap.qs.QsLog.add("direct", "discoverPeers failed, reason=" + reason)
+                    // older Android, NEARBY_WIFI_DEVICES on 13+), or the P2P radio is
+                    // not ready yet right after initialize()
+                    com.peerzap.qs.QsLog.add("direct", "discoverPeers failed, reason=" + reason + reasonName(reason))
                 }
             })
         } catch (t: Throwable) {
             com.peerzap.qs.QsLog.add("direct", "discover threw: " + t.message)
         }
+    }
+
+    private fun reasonName(reason: Int): String = when (reason) {
+        WifiP2pManager.P2P_UNSUPPORTED -> " (P2P_UNSUPPORTED)"
+        WifiP2pManager.BUSY -> " (BUSY)"
+        WifiP2pManager.ERROR -> " (ERROR — permission refused or radio not ready)"
+        else -> ""
+    }
+
+    /** The framework tells us when the P2P radio comes up; discovery only works after that. */
+    private fun onP2pStateChanged(i: Intent) {
+        val state = i.getIntExtra(WifiP2pManager.EXTRA_WIFI_STATE, -1)
+        val enabled = state == WifiP2pManager.WIFI_P2P_STATE_ENABLED
+        if (enabled == p2pEnabled) return
+        p2pEnabled = enabled
+        com.peerzap.qs.QsLog.add("direct", if (enabled) "p2p radio enabled" else "p2p radio disabled")
+        if (enabled) discover()
+    }
+
+    /**
+     * Keeps discovery alive while a screen is showing the device list.
+     *
+     * Android's peer discovery stops after a while on its own, and the first call made
+     * right after initialize() fails on phones whose P2P radio is not up yet. Both leave
+     * the list empty with nothing to bring it back, so the app's 2.5 s tick calls this:
+     * it re-issues discoverPeers every few seconds until a peer appears.
+     */
+    @Synchronized
+    fun ensureDiscovering() {
+        if (!started || mgr == null || ch == null) return
+        if (connectingAddress != null) return
+        val now = System.currentTimeMillis()
+        val quiet = if (found.isEmpty()) 6000L else 30000L
+        if (now - lastDiscoverAt < quiet) return
+        discover()
     }
 
     private fun requestPeers() {
