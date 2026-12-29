@@ -101,6 +101,11 @@ class Store(c: Context) {
     fun iconStyle(): String? = sp.getString("iconStyle", "light")
     fun setIconStyle(v: String?) { sp.edit().putString("iconStyle", v).apply() }
 
+    /** True once the panel has shown its one-time note that closing it does not stop a transfer. */
+    fun panelHintShown(): Boolean = sp.getBoolean("panelHint", false)
+
+    fun setPanelHintShown(v: Boolean) { sp.edit().putBoolean("panelHint", v).apply() }
+
     /** The last release list GitHub gave us, and its ETag, so a rate-limited check still answers. */
     fun releaseCacheJson(): String? = sp.getString("releaseCache", null)
 

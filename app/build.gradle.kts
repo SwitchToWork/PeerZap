@@ -19,7 +19,7 @@ android {
         targetSdk = 34
         // The public version restarts at 1.0.0 with the native rewrite. versionCode must keep
         // climbing, so it continues from the last web build (94).
-        versionCode = 97
+        versionCode = 98
         versionName = "1.0.0"
     }
 

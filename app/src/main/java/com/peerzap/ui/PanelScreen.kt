@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.peerzap.PeerZap
+import com.peerzap.Store
 import com.peerzap.ui.components.TransferCard
 import com.peerzap.ui.theme.CookieTile
 import com.peerzap.ui.theme.PebbleBadge
@@ -82,6 +83,10 @@ fun PanelScreen(
     onPickFiles: () -> Unit,
 ) {
     val pal = pebble
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    // The "closing this panel does not stop a transfer" note is shown the first time only.
+    val showHint = remember { !Store(ctx).panelHintShown() }
+    LaunchedEffect(Unit) { if (showHint) Store(ctx).setPanelHintShown(true) }
     var mode by remember { mutableStateOf(if (PeerZap.incoming.isNotEmpty()) 1 else 0) }
 
     // A file arriving puts the panel on the Receive tab (unless files are queued to send).
@@ -136,9 +141,12 @@ fun PanelScreen(
         )
         Spacer(Modifier.height(12.dp))
 
+        // No weight here: the sheet wraps its content, and only scrolls once the content is
+        // taller than the sheet can be. A weighted child stretched the sheet to its maximum
+        // height and left a block of empty space under the last card.
         Column(
             Modifier
-                .weight(1f, fill = false)
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState()),
         ) {
             if (active.isNotEmpty()) {
@@ -174,12 +182,15 @@ fun PanelScreen(
             Spacer(Modifier.height(14.dp))
         }
 
-        Spacer(Modifier.height(12.dp))
-        Text(
-            text = "Closing this panel does not stop a transfer.",
-            style = PebbleType.caption,
-            color = pal.muted,
-        )
+        // Said once, the first time the panel is opened, and never again.
+        if (showHint) {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = "Closing this panel does not stop a transfer.",
+                style = PebbleType.caption,
+                color = pal.muted,
+            )
+        }
     }
 }
 
