@@ -68,6 +68,7 @@ object PeerZap {
         val glow: Boolean = true,
         val glass: Boolean = true,
         val qsCompat: Boolean = true,
+        val bt: Boolean = false,
         val strictMode: Boolean = false,
         val iconStyle: String = "light",
         val version: String = "",
@@ -244,6 +245,7 @@ object PeerZap {
             glow = st.glow(),
             glass = st.glass(),
             qsCompat = st.qsCompat(),
+            bt = st.btEnabled(),
             strictMode = st.strictMode(),
             iconStyle = st.iconStyle() ?: "light",
             version = vName,
@@ -299,7 +301,7 @@ object PeerZap {
                 if (Store(app).qsCompat()) startQsCompat()
                 // Wi-Fi Direct discovery stops by itself after a while; keep it re-armed.
                 qsDirect?.ensureDiscovering()
-                bt?.ensureDiscovering()
+                if (Store(app).btEnabled()) bt?.ensureDiscovering()
             }
             refresh()
         } catch (_: Throwable) {
@@ -338,8 +340,13 @@ object PeerZap {
         } catch (_: Throwable) {
         }
         try {
-            if (bt == null) bt = BtTransfer.get(app)
-            bt?.start()
+            if (Store(app).btEnabled()) {
+                if (bt == null) bt = BtTransfer.get(app)
+                bt?.start()
+            } else {
+                // Bluetooth stays off unless the user turned it on in Settings.
+                bt?.stop()
+            }
         } catch (_: Throwable) {
         }
         refresh()
@@ -937,6 +944,7 @@ object PeerZap {
         when (key) {
             "deviceName" -> st.setDeviceName(value)
             "visible" -> st.setVisible(value == "true")
+            "bt" -> st.setBtEnabled(value == "true")
             "saveDir" -> st.setSaveDirName(value)
             "notifyIncoming" -> st.setNotifyIncoming(value == "true")
             "notifyComplete" -> st.setNotifyComplete(value == "true")

@@ -101,6 +101,11 @@ class Store(c: Context) {
     fun iconStyle(): String? = sp.getString("iconStyle", "light")
     fun setIconStyle(v: String?) { sp.edit().putString("iconStyle", v).apply() }
 
+    /** Bluetooth transfer / discovery — off by default, switched on in Settings. */
+    fun btEnabled(): Boolean = sp.getBoolean("bt", false)
+
+    fun setBtEnabled(v: Boolean) { sp.edit().putBoolean("bt", v).apply() }
+
     fun qsCompat(): Boolean = sp.getBoolean("qsCompat", true)   // on by default
 
     /** Strict mode: nothing runs in the background. The listener only lives while the

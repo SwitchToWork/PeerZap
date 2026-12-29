@@ -124,6 +124,7 @@ class BtTransfer private constructor(c: Context) {
         server = null
         try { if (rx != null) ctx.unregisterReceiver(rx) } catch (ignored: Throwable) {}
         rx = null
+        synchronized(this) { found.clear(); bonded.clear() }
     }
 
     private fun acceptLoop() {

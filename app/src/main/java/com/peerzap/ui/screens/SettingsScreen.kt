@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bluetooth
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.Download
@@ -81,6 +82,11 @@ fun SettingsScreen(
 ) {
     val pal = pebble
     val st = PeerZap.settings
+    val btPermissions = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions(),
+    ) { res ->
+        PeerZap.setSetting("bt", res.values.all { it }.toString())
+    }
     var name by remember(st.deviceName) { mutableStateOf(st.deviceName) }
     var saveDir by remember(st.saveDir) { mutableStateOf(st.saveDir) }
     var log by remember { mutableStateOf<String?>(null) }
@@ -117,6 +123,25 @@ fun SettingsScreen(
                         subtitle = "Let other phones discover this device",
                         checked = st.visible,
                         onCheckedChange = { PeerZap.setSetting("visible", it.toString()) },
+                    )
+                    PebbleDivider()
+                    PebbleToggleRow(
+                        icon = Icons.Rounded.Bluetooth,
+                        title = "Bluetooth",
+                        subtitle = "Find and send to nearby phones over Bluetooth, and set up a Wi-Fi link when the phones are on different networks. Off by default.",
+                        checked = st.bt,
+                        onCheckedChange = { on ->
+                            if (on && android.os.Build.VERSION.SDK_INT >= 31) {
+                                btPermissions.launch(
+                                    arrayOf(
+                                        android.Manifest.permission.BLUETOOTH_CONNECT,
+                                        android.Manifest.permission.BLUETOOTH_SCAN,
+                                    ),
+                                )
+                            } else {
+                                PeerZap.setSetting("bt", on.toString())
+                            }
+                        },
                     )
                 }
             }
