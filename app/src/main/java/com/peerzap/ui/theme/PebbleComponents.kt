@@ -111,10 +111,12 @@ fun PebbleTopBar(
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
+    // COUI's page head: the title in the page title colour, the eyebrow in the summary colour.
+    val headColors = com.itos.coui.layout.CouiPageDefaults.themeColors()
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = PebbleDim.gutter, end = PebbleDim.gutter, top = 10.dp, bottom = 14.dp),
+            .padding(start = PebbleDim.gutter, end = PebbleDim.gutter, top = 12.dp, bottom = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
@@ -131,7 +133,7 @@ fun PebbleTopBar(
                 Text(
                     text = eyebrow,
                     style = PebbleType.eyebrow,
-                    color = pebble.muted,
+                    color = headColors.summary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -139,7 +141,7 @@ fun PebbleTopBar(
             Text(
                 text = title,
                 style = PebbleType.title,
-                color = pebble.ink,
+                color = headColors.title,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
