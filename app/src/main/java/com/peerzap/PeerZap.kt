@@ -954,13 +954,15 @@ object PeerZap {
     fun setIcon(which: String) {
         try {
             val want = when (which) {
-                "light_ios" -> "IconLightIos"
-                "dark" -> "IconDark"
-                "dark_ios" -> "IconDarkIos"
+                "snow" -> "IconSnow"
+                "vivid" -> "IconVivid"
+                "carbon" -> "IconCarbon"
+                "midnight" -> "IconMidnight"
+                "black" -> "IconBlack"
                 else -> "IconLight"
             }
             val pkg = app.packageName
-            val aliases = arrayOf("IconLight", "IconLightIos", "IconDark", "IconDarkIos")
+            val aliases = arrayOf("IconLight", "IconSnow", "IconVivid", "IconCarbon", "IconMidnight", "IconBlack")
             val pm = app.packageManager
             pm.setComponentEnabledSetting(
                 android.content.ComponentName(pkg, "$pkg.$want"),

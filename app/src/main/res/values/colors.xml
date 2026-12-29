@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Launcher icon fields: the same cookie mark, on six fields, so the icon on the home
+         screen can match the palette in use (the same six rooms Uplixa has). -->
+    <color name="icon_light">#A8C97D</color>
+    <color name="icon_snow">#F2F5EA</color>
+    <color name="icon_vivid">#4C6B2F</color>
+    <color name="icon_carbon">#272B23</color>
+    <color name="icon_midnight">#10131A</color>
+    <color name="icon_black">#000000</color>
+</resources>

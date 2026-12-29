@@ -213,12 +213,18 @@ fun SettingsScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            listOf("light" to "Light", "light_ios" to "Light iOS", "dark" to "Dark", "dark_ios" to "Dark iOS")
-                                .forEach { (key, label) ->
-                                    PebblePill(label, selected = st.iconStyle == key, onClick = {
-                                        PeerZap.setSetting("iconStyle", key)
-                                    })
-                                }
+                            listOf(
+                                "light" to "Light",
+                                "snow" to "Snow",
+                                "vivid" to "Vivid",
+                                "carbon" to "Carbon",
+                                "midnight" to "Midnight",
+                                "black" to "Black",
+                            ).forEach { (key, label) ->
+                                PebblePill(label, selected = st.iconStyle == key, onClick = {
+                                    PeerZap.setSetting("iconStyle", key)
+                                })
+                            }
                         }
                     }
                     PebbleDivider()
