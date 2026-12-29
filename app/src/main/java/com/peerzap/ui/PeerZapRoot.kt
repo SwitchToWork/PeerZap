@@ -1,0 +1,138 @@
+package com.peerzap.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.isSystemInDarkTheme
+import com.peerzap.PeerZap
+import com.peerzap.ui.components.PebbleBottomBar
+import com.peerzap.ui.components.PeerZapTab
+import com.peerzap.ui.screens.DevicesScreen
+import com.peerzap.ui.screens.FilesScreen
+import com.peerzap.ui.screens.SettingsScreen
+import com.peerzap.ui.screens.ShareScreen
+import com.peerzap.ui.screens.TransfersScreen
+import com.peerzap.ui.theme.PebblePal
+import com.peerzap.ui.theme.PebblePalette
+import com.peerzap.ui.theme.PeerZapTheme
+import com.peerzap.ui.theme.PebbleType
+import com.peerzap.ui.theme.pebble
+import kotlinx.coroutines.delay
+
+/** The palette the app draws in, from the stored theme and accent. */
+fun paletteFor(settings: PeerZap.SettingsState, systemDark: Boolean): PebblePal {
+    val dark = when (settings.theme) {
+        "dark", "pitch" -> true
+        "light" -> false
+        else -> systemDark
+    }
+    val pitch = settings.theme == "pitch"
+    val hex = accentHex(settings.accent)?.let { PebblePalette.hex(it) }
+    return if (hex != null) PebblePalette.tinted(dark, pitch, hex) else PebblePalette.sage(dark, pitch)
+}
+
+/** The app's root: four tabs at the bottom, the settings page over them. */
+@Composable
+fun PeerZapRoot(
+    onPickFiles: () -> Unit,
+    onExit: () -> Unit,
+) {
+    val settings = PeerZap.settings
+    val systemDark = isSystemInDarkTheme()
+    val pal = remember(settings.theme, settings.accent, systemDark) { paletteFor(settings, systemDark) }
+
+    PeerZapTheme(pal) {
+        var tab by rememberSaveable { mutableStateOf(PeerZapTab.Share) }
+        var settingsOpen by rememberSaveable { mutableStateOf(false) }
+
+        BackHandler(enabled = settingsOpen) { settingsOpen = false }
+        BackHandler(enabled = !settingsOpen && tab != PeerZapTab.Share) { tab = PeerZapTab.Share }
+        BackHandler(enabled = !settingsOpen && tab == PeerZapTab.Share) { onExit() }
+
+        Box(Modifier.fillMaxSize().background(pal.bg)) {
+            if (settingsOpen) {
+                SettingsScreen(onBack = { settingsOpen = false })
+            } else {
+                Scaffold(
+                    containerColor = pal.bg,
+                    bottomBar = {
+                        PebbleBottomBar(selected = tab, onSelect = { tab = it })
+                    },
+                ) { padding ->
+                    Box(Modifier.fillMaxSize().padding(padding)) {
+                        AnimatedContent(
+                            targetState = tab,
+                            transitionSpec = {
+                                val forward = targetState.ordinal > initialState.ordinal
+                                (slideInHorizontally { w -> if (forward) w / 8 else -w / 8 } + fadeIn()) togetherWith
+                                    (slideOutHorizontally { w -> if (forward) -w / 8 else w / 8 } + fadeOut())
+                            },
+                            label = "tab",
+                        ) { current ->
+                            when (current) {
+                                PeerZapTab.Share -> ShareScreen(
+                                    onChooseFiles = onPickFiles,
+                                    onOpenDevices = { tab = PeerZapTab.Devices },
+                                    onOpenTransfers = { tab = PeerZapTab.Transfers },
+                                    onOpenSettings = { settingsOpen = true },
+                                )
+
+                                PeerZapTab.Devices -> DevicesScreen(onBack = { tab = PeerZapTab.Share })
+
+                                PeerZapTab.Transfers -> TransfersScreen(onBack = { tab = PeerZapTab.Share })
+
+                                PeerZapTab.Files -> FilesScreen(
+                                    onBack = { tab = PeerZapTab.Share },
+                                    onQueued = { tab = PeerZapTab.Devices },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // The transient message, as a small floating pill.
+            PeerZap.toastMessage?.let { msg ->
+                LaunchedEffect(msg) {
+                    delay(2200)
+                    if (PeerZap.toastMessage == msg) PeerZap.consumeToast()
+                }
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 110.dp)
+                        .widthIn(max = 320.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(pal.ink)
+                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                ) {
+                    Text(msg, style = PebbleType.label, color = pal.bg)
+                }
+            }
+        }
+    }
+}
