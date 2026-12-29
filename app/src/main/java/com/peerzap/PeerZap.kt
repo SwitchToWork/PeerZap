@@ -272,13 +272,35 @@ object PeerZap {
         }
     }
 
+    /**
+     * The old WebView page polled getState() every 2.5 seconds, and getState()
+     * called startEngine() each time - so a stopped listener or a bind that lost
+     * a race was re-armed within a couple of seconds. The Compose screens poll
+     * this instead, so the engine self-heals the same way.
+     */
+    fun tick() {
+        try {
+            if (uiVisible) {
+                startEngine()
+                if (Store(app).qsCompat()) startQsCompat()
+            }
+            refresh()
+        } catch (_: Throwable) {
+        }
+    }
+
     fun startEngine() {
         try {
             TransferManager.get(app).setShutdownWhenIdle(false)
         } catch (_: Throwable) {
         }
+        val wasUp = Discovery.get(app).isRunning() && TransferManager.get(app).isRunning()
         Discovery.get(app).start()
         TransferManager.get(app).start()
+        if (!wasUp) {
+            QsLog.add("engine", "engine up (discovery " + Discovery.get(app).isRunning() +
+                ", server " + TransferManager.get(app).isRunning() + ")")
+        }
         try {
             if (qsDirect == null) qsDirect = QsWifiDirect(app)
             qsDirect?.start()
@@ -364,18 +386,40 @@ object PeerZap {
     // --------------------------------------------------------------- transfers
 
     fun sendTo(deviceId: String): String? {
-        val dev = Discovery.get(app).deviceById(deviceId) ?: return null
+        val dev = Discovery.get(app).deviceById(deviceId)
+        if (dev == null) {
+            QsLog.add("send", "sendTo($deviceId): device not in the list any more")
+            return null
+        }
         val r = TransferManager.get(app).sendTo(dev)
+        QsLog.add("send", "sendTo(" + dev.optString("name") + " " + dev.optString("ip") + ":" +
+            dev.optInt("port") + ") -> " + (r ?: "no transfer"))
         refresh()
         return r
     }
 
     fun accept(id: String) {
+        // The stock Quick Share consent card carries the id "qsconsent" and its
+        // answer belongs to QsReceiveService, not to the LAN TransferManager.
+        if (id == "qsconsent") {
+            QsLog.add("service", "user accepted the stock transfer")
+            QsReceiveService.resolveConsent(true)
+            refresh()
+            return
+        }
+        QsLog.add("transfer", "accept($id)")
         TransferManager.get(app).accept(id)
         refresh()
     }
 
     fun reject(id: String) {
+        if (id == "qsconsent") {
+            QsLog.add("service", "user declined the stock transfer")
+            QsReceiveService.resolveConsent(false)
+            refresh()
+            return
+        }
+        QsLog.add("transfer", "reject($id)")
         TransferManager.get(app).reject(id)
         refresh()
     }
@@ -896,6 +940,15 @@ object PeerZap {
     }
 
     // ------------------------------------------------------------ permissions
+
+    fun hasContactsAccess(): Boolean {
+        return try {
+            app.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+        } catch (_: Throwable) {
+            false
+        }
+    }
 
     fun hasAllFilesAccess(): Boolean {
         return try {

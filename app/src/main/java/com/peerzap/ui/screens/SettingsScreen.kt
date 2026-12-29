@@ -318,14 +318,25 @@ fun SettingsScreen(onBack: () -> Unit) {
                     Column(Modifier.padding(PebbleDim.cardPad)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("Protocol log", style = PebbleType.row, color = pal.ink)
+                                Text("Diagnostics log", style = PebbleType.row, color = pal.ink)
                                 Text(
-                                    "What the Quick Share listener and senders did",
+                                    "What discovery, transfers and Quick Share did",
                                     style = PebbleType.body,
                                     color = pal.muted,
                                 )
                             }
                             PebblePill("View", onClick = { log = PeerZap.qsCompatLog() })
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            PebblePill("Copy log", onClick = {
+                                PeerZap.copyText(PeerZap.qsCompatLog().ifEmpty { "Nothing logged yet." })
+                                PeerZap.toast("Diagnostics log copied")
+                            })
+                            PebblePill("Clear", onClick = {
+                                PeerZap.qsCompatLogClear()
+                                PeerZap.toast("Diagnostics log cleared")
+                            })
                         }
                     }
                 }
@@ -395,7 +406,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         ) {
             Column(Modifier.padding(bottom = 24.dp)) {
                 PebbleSheetHeader(
-                    title = "Protocol log",
+                    title = "Diagnostics log",
                     subtitle = "Newest entries at the bottom",
                     onClose = { log = null },
                 )
@@ -412,10 +423,20 @@ fun SettingsScreen(onBack: () -> Unit) {
                             .padding(12.dp),
                     )
                     Spacer(Modifier.height(12.dp))
-                    PebblePrimaryButton("Clear log", {
-                        PeerZap.qsCompatLogClear()
-                        log = ""
-                    })
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(Modifier.weight(1f)) {
+                            PebblePrimaryButton("Copy log", {
+                                PeerZap.copyText(log!!.ifEmpty { "Nothing logged yet." })
+                                PeerZap.toast("Diagnostics log copied")
+                            })
+                        }
+                        Box(Modifier.weight(1f)) {
+                            PebblePill("Clear log", onClick = {
+                                PeerZap.qsCompatLogClear()
+                                log = ""
+                            })
+                        }
+                    }
                 }
             }
         }

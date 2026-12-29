@@ -88,25 +88,38 @@ class Discovery private constructor(c: Context) {
 
     @Synchronized
     fun start() {
-        if (running) return
+        // A start that lost the port (or whose socket died) used to leave running=true
+        // with no socket, and every later start() returned early - discovery stayed dead
+        // for the rest of the process. Now the bind is retried and the loops are
+        // respawned if they are gone.
+        if (running && socket != null) return
         running = true
-        try {
-            val s = DatagramSocket(null as SocketAddress?)
-            socket = s
-            s.reuseAddress = true
-            s.broadcast = true
-            s.bind(InetSocketAddress(DISCOVERY_PORT))
-        } catch (e: Exception) {
-            socket = null
+        if (socket == null) {
+            try {
+                val s = DatagramSocket(null as SocketAddress?)
+                s.reuseAddress = true
+                s.broadcast = true
+                s.bind(InetSocketAddress(DISCOVERY_PORT))
+                socket = s
+                com.peerzap.qs.QsLog.add("engine", "discovery listening on " + DISCOVERY_PORT)
+            } catch (e: Exception) {
+                socket = null
+                com.peerzap.qs.QsLog.add("engine", "discovery bind failed: " + e.message)
+            }
         }
-        val r = Thread(Runnable { receiveLoop() }, "qs-discovery-rx")
-        rx = r
-        r.isDaemon = true
-        r.start()
-        val t = Thread(Runnable { sendLoop() }, "qs-discovery-tx")
-        tx = t
-        t.isDaemon = true
-        t.start()
+        if (socket == null) return
+        if (rx == null || rx?.isAlive != true) {
+            val r = Thread(Runnable { receiveLoop() }, "qs-discovery-rx")
+            rx = r
+            r.isDaemon = true
+            r.start()
+        }
+        if (tx == null || tx?.isAlive != true) {
+            val t = Thread(Runnable { sendLoop() }, "qs-discovery-tx")
+            tx = t
+            t.isDaemon = true
+            t.start()
+        }
     }
 
     @Synchronized

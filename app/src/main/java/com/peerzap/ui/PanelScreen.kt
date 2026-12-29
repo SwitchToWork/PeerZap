@@ -75,6 +75,14 @@ fun PanelScreen(
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
 
+    // The panel keeps the engine re-armed while it is on screen, like the app does.
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(2500)
+            PeerZap.tick()
+        }
+    }
+
     val pending = PeerZap.pending
     val devices = PeerZap.devices
     val incoming = PeerZap.incoming

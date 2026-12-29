@@ -147,7 +147,10 @@ class TransferManager private constructor(c: Context) {
 
     @Synchronized
     fun start() {
-        if (running) return
+        // Same self-healing rule as Discovery.start(): a start whose bind lost the port
+        // must be retried, not swallowed by "already running".
+        if (running && server != null) return
+        if (acceptThread?.isAlive == true) return
         running = true
         val t = Thread(Runnable {
             acceptLoop()
@@ -170,11 +173,13 @@ class TransferManager private constructor(c: Context) {
     private fun acceptLoop() {
         try {
             val ss = ServerSocket()
-            server = ss
             ss.reuseAddress = true
             ss.bind(InetSocketAddress(Discovery.TRANSFER_PORT))
+            server = ss
+            com.peerzap.qs.QsLog.add("engine", "receive server listening on " + Discovery.TRANSFER_PORT)
         } catch (t: Throwable) {
             running = false
+            com.peerzap.qs.QsLog.add("engine", "receive server bind failed: " + t.message)
             return
         }
         while (running) {

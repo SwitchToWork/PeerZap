@@ -1,5 +1,7 @@
 package com.peerzap.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -82,6 +84,18 @@ fun FilesScreen(
     var hasAccess by remember { mutableStateOf(PeerZap.hasAllFilesAccess()) }
     var sheetItem by remember { mutableStateOf<JSONObject?>(null) }
     val scope = rememberCoroutineScope()
+
+    // The Contacts category needs READ_CONTACTS at run time; ask when it is opened.
+    val contactsPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            category = "contacts"
+            query = ""
+        } else {
+            PeerZap.toast("Contacts access was not granted")
+        }
+    }
 
     fun loadCategory(cat: String) {
         loading = true
@@ -246,8 +260,12 @@ fun FilesScreen(
                             else -> counts?.optInt(c.id, 0)
                         }
                         CategoryTile(c.label, c.icon, count) {
-                            category = c.id
-                            query = ""
+                            if (c.id == "contacts" && !PeerZap.hasContactsAccess()) {
+                                contactsPermission.launch(android.Manifest.permission.READ_CONTACTS)
+                            } else {
+                                category = c.id
+                                query = ""
+                            }
                         }
                     }
                 }

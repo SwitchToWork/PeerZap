@@ -69,6 +69,15 @@ fun PeerZapRoot(
         var tab by rememberSaveable { mutableStateOf(PeerZapTab.Share) }
         var settingsOpen by rememberSaveable { mutableStateOf(false) }
 
+        // The old page polled the bridge every 2.5 s and that poll re-armed the engine;
+        // the screens keep that up so a stopped listener is restarted on its own.
+        LaunchedEffect(Unit) {
+            while (true) {
+                delay(2500)
+                PeerZap.tick()
+            }
+        }
+
         BackHandler(enabled = settingsOpen) { settingsOpen = false }
         BackHandler(enabled = !settingsOpen && tab != PeerZapTab.Share) { tab = PeerZapTab.Share }
         BackHandler(enabled = !settingsOpen && tab == PeerZapTab.Share) { onExit() }
