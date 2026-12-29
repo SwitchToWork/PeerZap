@@ -118,7 +118,15 @@ class QsReceiveService : Service() {
     @Volatile
     private var currentFile: String? = ""
 
-    private fun setLive(peer: String?, count: Int, done: Long, size: Long, status: String) {
+    private fun setLive(
+        peer: String?,
+        count: Int,
+        done: Long,
+        size: Long,
+        status: String,
+        speed: Long = 0,
+        eta: Long = -1,
+    ) {
         try { if (currentFile != null && !currentFile!!.isEmpty()) {} } catch (ignored: Throwable) {}
         try {
             val o = org.json.JSONObject()
@@ -128,13 +136,16 @@ class QsReceiveService : Service() {
             o.put("count", count)
             o.put("done", done)
             o.put("size", size)
-            o.put("speed", 0)
-            o.put("eta", 0)
+            o.put("speed", speed)
+            o.put("eta", eta)
             o.put("status", status)
             o.put("current", if (currentFile == null) "" else currentFile)
             liveTransfer = o.toString()
         } catch (ignored: Throwable) {}
     }
+
+    /** When the current incoming transfer's bytes started moving, for the speed and ETA. */
+    private var recvStartedAt = 0L
 
     private var receiver: QsReceiver? = null
     private var discovery: QsDiscovery? = null
@@ -182,6 +193,7 @@ class QsReceiveService : Service() {
                 }
                 var sz = 0L
                 try { for (fm in files!!) sz += fm.size } catch (ignored: Throwable) {}
+                recvStartedAt = 0L
                 setLive(peer, if (files == null) 0 else files.size, 0, sz, "waiting")
 
                 // Stock Quick Share has no consent prompt of its own, so we show the
@@ -252,7 +264,12 @@ class QsReceiveService : Service() {
             override fun onProgress(done: Long, total: Long, current: String) {
                 currentFile = if (current == null) "" else current
                 lastStatus = "Receiving " + current + " - " + (if (total > 0) (done * 100 / total).toString() + "%" else done.toString() + " bytes")
-                setLive(peerName, receivedCount, done, total, "active")
+                val now = System.currentTimeMillis()
+                if (recvStartedAt == 0L) recvStartedAt = now
+                val elapsed = (now - recvStartedAt).coerceAtLeast(1L)
+                val speed = done * 1000L / elapsed
+                val eta = if (speed > 0 && total > done) (total - done) / speed else -1L
+                setLive(peerName, receivedCount, done, total, "active", speed, eta)
                 updateLiveNotification()
             }
 

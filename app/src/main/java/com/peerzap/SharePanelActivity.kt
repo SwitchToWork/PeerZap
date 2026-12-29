@@ -74,7 +74,6 @@ class SharePanelActivity : ComponentActivity() {
                     PanelScreen(
                         onDismiss = { dismiss() },
                         onPickFiles = { pickFiles.launch(arrayOf("*/*")) },
-                        onOpenApp = { openApp() },
                     )
                 }
             }
@@ -104,15 +103,6 @@ class SharePanelActivity : ComponentActivity() {
         } catch (_: Throwable) {
         }
         if (uris.isNotEmpty()) PeerZap.setPendingUris(uris)
-    }
-
-    private fun openApp() {
-        try {
-            val i = Intent(this, MainActivity::class.java)
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            startActivity(i)
-        } catch (_: Throwable) {
-        }
     }
 
     /** While the sheet is up the system navigation bar is hidden. */

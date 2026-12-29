@@ -1,10 +1,12 @@
 package com.peerzap.ui
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,6 +30,7 @@ import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material3.Icon
@@ -36,11 +40,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.peerzap.PeerZap
@@ -58,6 +66,8 @@ import com.peerzap.ui.theme.PebbleType
 import com.peerzap.ui.theme.cookieRadius
 import com.peerzap.ui.theme.pebble
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 /**
  * The panel, in Material 3's expressive register — the same sheet and cookies Uplixa's panel uses.
@@ -70,7 +80,6 @@ import kotlinx.coroutines.delay
 fun PanelScreen(
     onDismiss: () -> Unit,
     onPickFiles: () -> Unit,
-    onOpenApp: () -> Unit,
 ) {
     val pal = pebble
     var mode by remember { mutableStateOf(if (PeerZap.incoming.isNotEmpty()) 1 else 0) }
@@ -94,6 +103,19 @@ fun PanelScreen(
     val active = PeerZap.transfers.filter { it.s("status") == "active" || it.s("status") == "waiting" }
     val activeSend = active.filter { it.s("dir") == "send" }
     val activeRecv = active.filter { it.s("dir") != "send" }
+
+    // A transfer that just ended stays on screen for a moment, so even a small file shows its
+    // 100% and "Sent to …" instead of vanishing the frame it finishes.
+    var finished by remember { mutableStateOf<org.json.JSONObject?>(null) }
+    var wasActive by remember { mutableStateOf(emptyList<org.json.JSONObject>()) }
+    LaunchedEffect(active.size) {
+        if (wasActive.isNotEmpty() && active.isEmpty()) {
+            finished = wasActive.first()
+            delay(2600)
+            finished = null
+        }
+        wasActive = active
+    }
 
     PebbleSheet(onDismiss = onDismiss) {
         PanelHeader(
@@ -125,6 +147,10 @@ fun PanelScreen(
                     Spacer(Modifier.height(10.dp))
                 }
             }
+            finished?.let { t ->
+                FinishedCard(t)
+                Spacer(Modifier.height(10.dp))
+            }
 
             if (mode == 0) {
                 SendBody(
@@ -149,13 +175,6 @@ fun PanelScreen(
         }
 
         Spacer(Modifier.height(12.dp))
-        PebbleSecondaryButton(
-            text = "Open app",
-            icon = Icons.Rounded.ArrowForward,
-            onClick = onOpenApp,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(8.dp))
         Text(
             text = "Closing this panel does not stop a transfer.",
             style = PebbleType.caption,
@@ -468,40 +487,129 @@ private fun DevicePanelRow(d: org.json.JSONObject, delayMs: Long = 0L, onSend: (
         else if (d.s("model").isNotEmpty()) append(" · " + d.s("model"))
         if (d.b("stock")) append(" · Quick Share")
     }
+
+    // Swipe the row from right to left to send — the same thing the Send pill does.
+    val density = LocalDensity.current
+    val maxPx = with(density) { 128.dp.toPx() }
+    val thresholdPx = with(density) { 64.dp.toPx() }
+    val drag = remember(d.s("id")) { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val swipe = Modifier.pointerInput(d.s("id")) {
+        detectHorizontalDragGestures(
+            onHorizontalDrag = { change, amount ->
+                change.consume()
+                scope.launch {
+                    drag.snapTo((drag.value + amount).coerceIn(-maxPx, 0f))
+                }
+            },
+            onDragEnd = {
+                if (drag.value <= -thresholdPx) onSend()
+                scope.launch {
+                    drag.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 500f))
+                }
+            },
+            onDragCancel = {
+                scope.launch { drag.animateTo(0f) }
+            },
+        )
+    }
+
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(pal.soft),
+    ) {
+        // What the row uncovers as it slides: a Send mark on the right.
+        Row(
+            Modifier
+                .matchParentSize()
+                .padding(horizontal = 18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.End,
+        ) {
+            Text("Send", style = PebbleType.pill, color = pal.accentDeep)
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .offset { IntOffset(drag.value.roundToInt(), 0) }
+                .clip(RoundedCornerShape(18.dp))
+                .background(pal.card)
+                .then(swipe)
+                .clickable(onClick = onSend)
+                .padding(vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CookieTile(
+                icon = Icons.Rounded.PhoneAndroid,
+                size = 44.dp,
+                color = pal.panel,
+                tint = pal.accentDeep,
+                iconSize = 20.dp,
+                delayMs = delayMs,
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    d.s("name", "Device").ifEmpty { "Device" },
+                    style = PebbleType.row,
+                    color = pal.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(sub, style = PebbleType.caption, color = pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.width(8.dp))
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(pal.accent)
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+            ) {
+                Text("Send", style = PebbleType.label, color = pal.onAccent)
+            }
+        }
+    }
+}
+
+/** A transfer that has just finished: its own card, 100%, and what happened. */
+@Composable
+private fun FinishedCard(t: org.json.JSONObject) {
+    val pal = pebble
+    val recv = t.s("dir") != "send"
+    val peer = t.s("peer", "Device").ifEmpty { "Device" }
+    val ok = t.s("status") == "completed" || t.s("status").isEmpty()
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onSend)
-            .padding(vertical = 7.dp),
+            .clip(RoundedCornerShape(24.dp))
+            .background(pal.soft)
+            .padding(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CookieTile(
-            icon = Icons.Rounded.PhoneAndroid,
-            size = 44.dp,
-            color = pal.panel,
-            tint = pal.accentDeep,
+            icon = if (ok) Icons.Rounded.CheckCircle else Icons.Rounded.Error,
+            size = 46.dp,
+            color = if (ok) pal.accent else pal.danger,
+            tint = pal.onAccent,
             iconSize = 20.dp,
-            delayMs = delayMs,
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                d.s("name", "Device").ifEmpty { "Device" },
+                (if (recv) "Received from " else "Sent to ") + peer,
                 style = PebbleType.row,
                 color = pal.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(sub, style = PebbleType.caption, color = pal.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Spacer(Modifier.width(8.dp))
-        Box(
-            Modifier
-                .clip(RoundedCornerShape(50))
-                .background(pal.accent)
-                .padding(horizontal = 14.dp, vertical = 8.dp),
-        ) {
-            Text("Send", style = PebbleType.label, color = pal.onAccent)
+            Text(
+                "${t.l("count")} file(s) · ${fmtSize(t.l("size"))}" + (if (ok) " · 100%" else " · " + t.s("status")),
+                style = PebbleType.caption,
+                color = pal.muted,
+                maxLines = 1,
+            )
         }
     }
 }

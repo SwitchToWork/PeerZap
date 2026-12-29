@@ -120,8 +120,8 @@ fun TransferCard(t: JSONObject, onCancel: (String) -> Unit) {
                 }
             }
             Spacer(Modifier.width(10.dp))
-            PebbleProgressRing(fraction, size = 46.dp, stroke = 5.dp) {
-                Text("${(shown * 100).toInt()}%", style = PebbleType.tab, color = pal.ink)
+            PebbleProgressRing(fraction, size = 48.dp, stroke = 5.dp) {
+                Text("${(shown * 100).toInt()}%", style = PebbleType.label, color = pal.ink)
             }
         }
         Spacer(Modifier.height(12.dp))

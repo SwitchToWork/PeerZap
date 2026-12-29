@@ -566,14 +566,20 @@ object PeerZap {
             val st = Store(app)
             val endpointId = QsDiscovery.endpointId()
             val info = QsDiscovery.endpointInfo(st.deviceName(app))
+            // When the bytes start moving, for the speed and ETA the panel shows.
+            var sendStartedAt = 0L
             val sender = QsSender(
                 ip, port, st.deviceName(app), endpointId, info, entries,
                 object : QsSender.Listener {
                     override fun onProgress(done: Long, total: Long, current: String) {
                         QsLog.add("send", "progress $done/$total ($current)")
-                        liveSend = liveSendJson(peerName, entries.size, done, total, "active")
-                        val pc = if (total > 0) (done * 100 / total).coerceIn(0, 100).toInt() else 0
                         val now = System.currentTimeMillis()
+                        if (sendStartedAt == 0L) sendStartedAt = now
+                        val elapsed = (now - sendStartedAt).coerceAtLeast(1L)
+                        val speed = done * 1000L / elapsed
+                        val eta = if (speed > 0 && total > done) (total - done) / speed else -1L
+                        liveSend = liveSendJson(peerName, entries.size, done, total, "active", speed, eta)
+                        val pc = if (total > 0) (done * 100 / total).coerceIn(0, 100).toInt() else 0
                         val doneNow = total > 0 && done >= total
                         if (doneNow || (pc != liveSendPc && now - liveSendAt >= 500)) {
                             liveSendPc = pc
@@ -658,7 +664,15 @@ object PeerZap {
         }
     }
 
-    private fun liveSendJson(peer: String?, count: Int, done: Long, size: Long, status: String): String? {
+    private fun liveSendJson(
+        peer: String?,
+        count: Int,
+        done: Long,
+        size: Long,
+        status: String,
+        speed: Long = 0,
+        eta: Long = -1,
+    ): String? {
         return try {
             val o = JSONObject()
             o.put("id", "qssend")
@@ -667,8 +681,8 @@ object PeerZap {
             o.put("count", count)
             o.put("done", done)
             o.put("size", size)
-            o.put("speed", 0)
-            o.put("eta", 0)
+            o.put("speed", speed)
+            o.put("eta", eta)
             o.put("status", status)
             o.toString()
         } catch (_: Throwable) {
