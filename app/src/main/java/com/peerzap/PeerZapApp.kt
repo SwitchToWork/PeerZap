@@ -10,7 +10,7 @@ class PeerZapApp : Application() {
         // COUI-Kit's Material 3 bridge: once, before any Compose UI is created, so every COUI
         // component reads its colours and type from the app's own MaterialTheme.
         try {
-            com.itos.coui.Coui.initialize(defaultStyle = com.itos.coui.material3.CouiMaterial3Style())
+            com.itos.coui.theme.Coui.initialize(defaultStyle = com.itos.coui.material3.CouiMaterial3Style())
         } catch (_: Throwable) {
         }
         PeerZap.init(this)

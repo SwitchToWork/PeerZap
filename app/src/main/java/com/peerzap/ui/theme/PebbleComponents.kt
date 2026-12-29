@@ -297,8 +297,8 @@ fun PebblePill(
     val pal = pebble
     val colors = if (selected) {
         com.itos.coui.chip.CouiChipDefaults.colors(pal.dark).copy(
-            containerColor = pal.accent,
-            contentColor = pal.onAccent,
+            container = pal.accent,
+            content = pal.onAccent,
         )
     } else {
         com.itos.coui.chip.CouiChipDefaults.colors(pal.dark)

@@ -143,7 +143,7 @@ fun PeerZapTheme(pal: PebblePal, content: @Composable () -> Unit) {
         LocalPebblePal provides pal,
         // COUI-Kit does not guess light/dark from a custom palette — the app's own theme
         // choice is handed to it here.
-        com.itos.coui.LocalCouiDarkTheme provides pal.dark,
+        com.itos.coui.theme.LocalCouiDarkTheme provides pal.dark,
     ) {
         MaterialTheme(
             colorScheme = pal.toColorScheme(),

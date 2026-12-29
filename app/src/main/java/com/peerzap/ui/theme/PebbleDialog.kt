@@ -25,7 +25,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.ColumnScope
 
 /** Pebble's dialog: a rounded card over a dim scrim, a title, a block of text, and up to two pills. */
@@ -39,20 +41,23 @@ fun PebbleDialog(
     dismissText: String? = "Cancel",
 ) {
     // COUI's dialog: a card with the confirm action in the accent and the dismiss under it.
-    val visible = remember { mutableStateOf(true) }
+    var shown by remember { mutableStateOf(true) }
     com.itos.coui.dialog.Dialog(
-        visible = visible,
-        onDismissRequest = onDismiss,
+        visible = shown,
+        onDismissRequest = {
+            shown = false
+            onDismiss()
+        },
         title = title,
         message = body,
         confirmAction = com.itos.coui.dialog.CouiDialogAction(confirmText, {
+            shown = false
             onConfirm()
-            visible.value = false
         }),
         dismissAction = dismissText?.let {
             com.itos.coui.dialog.CouiDialogAction(it, {
+                shown = false
                 onDismiss()
-                visible.value = false
             })
         },
         placement = com.itos.coui.dialog.CouiDialogPlacement.Center,
