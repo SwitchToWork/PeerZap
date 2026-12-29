@@ -93,7 +93,10 @@ fun PeerZapRoot(
         BackHandler(enabled = onTabs && tab != PeerZapTab.Share) { tab = PeerZapTab.Share }
         BackHandler(enabled = onTabs && tab == PeerZapTab.Share) { onExit() }
 
-        Box(Modifier.fillMaxSize().background(pal.bg)) {
+        // COUI's window backdrop: the page is the source the panel and the dialogs sample,
+        // which is what gives them their blur material.
+        com.itos.coui.menu.ProvideCouiMenuBackdrop { couiMod ->
+        Box(couiMod.fillMaxSize().background(pal.bg)) {
             if (!onTabs) {
                 when (screen) {
                     "settings" -> SettingsScreen(
@@ -172,6 +175,7 @@ fun PeerZapRoot(
                     Text(msg, style = PebbleType.label, color = pal.bg)
                 }
             }
+        }
         }
     }
 }

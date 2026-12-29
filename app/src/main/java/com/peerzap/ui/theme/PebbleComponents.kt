@@ -180,12 +180,13 @@ fun PebbleRoundButton(
 fun PebbleCard(
     modifier: Modifier = Modifier,
     radius: Dp = PebbleDim.card,
-    color: Color = pebble.card,
+    color: Color = com.itos.coui.layout.CouiPageDefaults.themeColors().card,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    // COUI's page card: the ColorOS group surface, with its 24dp continuous shape.
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(radius),
+        shape = com.itos.coui.layout.CouiPageDefaults.shape,
         color = color,
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
@@ -198,11 +199,12 @@ fun PebblePanel(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val colors = com.itos.coui.layout.CouiPageDefaults.themeColors()
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(PebbleDim.panel))
-            .background(pebble.panel),
+            .clip(com.itos.coui.layout.CouiPageDefaults.shape)
+            .background(colors.card),
         content = content,
     )
 }
@@ -254,12 +256,9 @@ fun PebbleGroup(
 
 @Composable
 fun PebbleDivider(modifier: Modifier = Modifier, startInset: Dp = 0.dp) {
-    Box(
-        modifier
-            .fillMaxWidth()
-            .padding(start = startInset)
-            .height(1.dp)
-            .background(pebble.hair),
+    // COUI's hairline divider.
+    com.itos.coui.layout.Divider(
+        modifier = modifier.padding(start = startInset),
     )
 }
 
@@ -341,25 +340,28 @@ fun PebbleToggleRow(
     subtitle: String? = null,
     enabled: Boolean = true,
 ) {
-    val pal = pebble
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = PebbleDim.cardPad, vertical = 13.dp)
-            .alpha(if (enabled) 1f else 0.45f),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, tint = pal.ink, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = PebbleType.row, color = pal.ink)
-            if (subtitle != null) {
-                Text(subtitle, style = PebbleType.body, color = pal.muted)
-            }
-        }
-        Spacer(Modifier.width(10.dp))
-        PebbleSwitch(checked, onCheckedChange, enabled)
-    }
+    // COUI's settings row: the row is the target, the switch sits at the end.
+    val colors = com.itos.coui.layout.CouiPageDefaults.themeColors()
+    com.itos.coui.layout.Item(
+        modifier = modifier,
+        icon = {
+            com.itos.coui.icon.Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = colors.accent,
+                modifier = Modifier.size(22.dp),
+            )
+        },
+        title = { Text(title, style = PebbleType.row, color = colors.title) },
+        summary = subtitle?.let { s ->
+            { Text(s, style = PebbleType.body, color = colors.summary) }
+        },
+        trailing = {
+            PebbleSwitch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+        },
+        enabled = enabled,
+        onClick = { if (enabled) onCheckedChange(!checked) },
+    )
 }
 
 /**
@@ -379,60 +381,38 @@ fun PebbleNavRow(
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
 ) {
-    val pal = pebble
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(
-                if (onClick != null || onLongClick != null) {
-                    Modifier.combinedClickable(
-                        onClick = { onClick?.invoke() },
-                        onLongClick = onLongClick,
-                    )
-                } else {
-                    Modifier
-                },
-            )
-            .padding(horizontal = PebbleDim.cardPad, vertical = 13.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        when {
-            leading != null -> {
-                leading()
-                Spacer(Modifier.width(14.dp))
-            }
+    // COUI's list row.
+    val colors = com.itos.coui.layout.CouiPageDefaults.themeColors()
+    com.itos.coui.layout.Item(
+        modifier = modifier,
+        icon = when {
+            leading != null -> leading
             icon != null -> {
-                Icon(icon, null, tint = pal.ink, modifier = Modifier.size(22.dp))
-                Spacer(Modifier.width(14.dp))
+                {
+                    com.itos.coui.icon.Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = colors.accent,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
             }
-        }
-        Column(Modifier.weight(1f)) {
-            Text(
-                title,
-                style = PebbleType.row,
-                color = pal.ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (subtitle != null) {
-                Text(
-                    subtitle,
-                    style = PebbleType.body,
-                    color = pal.muted,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+            else -> null
+        },
+        title = { Text(title, style = PebbleType.row, color = colors.title) },
+        summary = subtitle?.let { s -> { Text(s, style = PebbleType.body, color = colors.summary) } },
+        trailing = {
+            if (trailing != null) trailing()
+            if (chevron) {
+                com.itos.coui.icon.Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    tint = colors.summary,
                 )
             }
-        }
-        if (trailing != null) {
-            Spacer(Modifier.width(10.dp))
-            trailing()
-        }
-        if (chevron) {
-            Spacer(Modifier.width(6.dp))
-            Icon(Icons.Rounded.ChevronRight, null, tint = pal.muted, modifier = Modifier.size(20.dp))
-        }
-    }
+        },
+        onClick = onClick,
+    )
 }
 
 /** A number with its unit and its name — the small stat tile. */

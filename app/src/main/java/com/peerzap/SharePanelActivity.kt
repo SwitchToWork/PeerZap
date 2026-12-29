@@ -70,11 +70,14 @@ class SharePanelActivity : ComponentActivity() {
             val pal = paletteFor(settings, isSystemInDarkTheme())
             PeerZapTheme(pal) {
                 BackHandler { dismiss() }
-                Box(Modifier.fillMaxSize()) {
-                    PanelScreen(
-                        onDismiss = { dismiss() },
-                        onPickFiles = { pickFiles.launch(arrayOf("*/*")) },
-                    )
+                // The window backdrop the COUI sheet samples for its blur material.
+                com.itos.coui.menu.ProvideCouiMenuBackdrop { couiMod ->
+                    Box(couiMod.fillMaxSize()) {
+                        PanelScreen(
+                            onDismiss = { dismiss() },
+                            onPickFiles = { pickFiles.launch(arrayOf("*/*")) },
+                        )
+                    }
                 }
             }
         }

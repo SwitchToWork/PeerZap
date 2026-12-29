@@ -48,9 +48,10 @@ fun PebbleBottomBar(
     selected: PeerZapTab,
     onSelect: (PeerZapTab) -> Unit,
 ) {
+    // COUI's bottom capsule: the page card colour, fully round.
     Surface(
-        color = pebble.card,
-        shape = RoundedCornerShape(30.dp),
+        color = com.itos.coui.layout.CouiPageDefaults.themeColors().card,
+        shape = com.itos.coui.shape.CouiCapsuleShape,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
     ) {
         Row(
