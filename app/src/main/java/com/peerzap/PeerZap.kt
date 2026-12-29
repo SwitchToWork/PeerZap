@@ -88,6 +88,9 @@ object PeerZap {
     private var uiVisible = false
     private var lastVisibleAt = 0L
     private val uiHandler = Handler(Looper.getMainLooper())
+    /** Settings are re-read only when something changed, not on every progress tick. */
+    private var settingsDirty = true
+    private var localIpCached = ""
 
     private val stopWhenStillHidden: Runnable = object : Runnable {
         override fun run() {
@@ -132,7 +135,10 @@ object PeerZap {
                 }
 
                 override fun onIncoming(rec: JSONObject) {
-                    uiHandler.post { refresh() }
+                    uiHandler.post {
+                        refresh()
+                        popPanel()
+                    }
                 }
 
                 override fun onToast(text: String) {
@@ -199,8 +205,12 @@ object PeerZap {
             history = toList(st.history())
             pending = toList(tm.pendingFiles())
             running = d.isRunning()
-            localIp = localIp()
-            settings = readSettings()
+            if (localIpCached.isEmpty()) localIpCached = localIp()
+            localIp = localIpCached
+            if (settingsDirty) {
+                settings = readSettings()
+                settingsDirty = false
+            }
         } catch (_: Throwable) {
         }
     }
@@ -307,6 +317,7 @@ object PeerZap {
         } catch (t: Throwable) {
             QsLog.add("engine", "transfer server start failed: " + t.message)
         }
+        localIpCached = localIp()
         if (!wasUp) {
             QsLog.add("engine", "engine up (discovery " + Discovery.get(app).isRunning() +
                 ", server " + TransferManager.get(app).isRunning() + ")")
@@ -921,6 +932,7 @@ object PeerZap {
                 if (st.qsCompat() && (!st.strictMode() || uiVisible)) startQsCompat() else stopQsCompat()
             }
         }
+        settingsDirty = true
         refresh()
     }
 
@@ -1015,6 +1027,30 @@ object PeerZap {
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             app.startActivity(i)
         } catch (_: Throwable) {
+        }
+    }
+
+    /**
+     * Brings the panel up over whatever is on screen when a file is arriving.
+     * Needs "Display over other apps"; without it the notification is the prompt.
+     */
+    fun popPanel(): Boolean {
+        return try {
+            if (!android.provider.Settings.canDrawOverlays(app)) {
+                QsLog.add("panel", "panel not popped: no overlay permission (the notification is the prompt)")
+                return false
+            }
+            val i = Intent(app, SharePanelActivity::class.java)
+            i.addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT,
+            )
+            app.startActivity(i)
+            QsLog.add("panel", "panel popped for the incoming transfer")
+            true
+        } catch (t: Throwable) {
+            QsLog.add("panel", "popPanel failed: " + t.message)
+            false
         }
     }
 

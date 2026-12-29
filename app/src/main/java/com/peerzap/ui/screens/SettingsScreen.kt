@@ -312,6 +312,26 @@ fun SettingsScreen(onBack: () -> Unit) {
             }
         }
 
+        if (!PeerZap.canPopup()) {
+            item {
+                Column(Modifier.padding(horizontal = PebbleDim.gutter)) {
+                    PebbleGroup(header = "Background") {
+                        Column(Modifier.padding(PebbleDim.cardPad)) {
+                            Text("Show the panel when a file arrives", style = PebbleType.row, color = pal.ink)
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "Needs \"Display over other apps\". Without it the incoming notification is the only prompt.",
+                                style = PebbleType.body,
+                                color = pal.muted,
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            PebblePrimaryButton("Allow", { PeerZap.openOverlaySettings() })
+                        }
+                    }
+                }
+            }
+        }
+
         item {
             Column(Modifier.padding(horizontal = PebbleDim.gutter)) {
                 PebbleGroup(header = "Diagnostics") {

@@ -1,6 +1,9 @@
 package com.peerzap.ui.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -53,118 +56,79 @@ import com.peerzap.ui.theme.PebbleDim
 import com.peerzap.ui.theme.PebbleNavRow
 import com.peerzap.ui.theme.PebblePrimaryButton
 import com.peerzap.ui.theme.PebbleTone
+import com.peerzap.ui.theme.CookieTile
+import com.peerzap.ui.theme.PebbleProgressBar
+import com.peerzap.ui.theme.PebbleProgressRing
 import com.peerzap.ui.theme.PebbleType
+import com.peerzap.ui.theme.cookieRadius
 import com.peerzap.ui.theme.pebble
 import org.json.JSONObject
 
-/** A circular percentage ring, the app's live-progress mark. */
-@Composable
-fun ProgressRing(percent: Int, size: Dp = 52.dp) {
-    val pal = pebble
-    val p by animateFloatAsState(
-        targetValue = (percent / 100f).coerceIn(0f, 1f),
-        animationSpec = tween(420),
-        label = "ring",
-    )
-    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(size)) {
-            val stroke = this.size.minDimension * 0.11f
-            val inset = stroke / 2
-            drawArc(
-                color = pal.hair,
-                startAngle = -90f,
-                sweepAngle = 360f,
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = Size(this.size.width - stroke, this.size.height - stroke),
-                style = Stroke(stroke, cap = StrokeCap.Round),
-            )
-            drawArc(
-                color = pal.accent,
-                startAngle = -90f,
-                sweepAngle = 360f * p,
-                useCenter = false,
-                topLeft = Offset(inset, inset),
-                size = Size(this.size.width - stroke, this.size.height - stroke),
-                style = Stroke(stroke, cap = StrokeCap.Round),
-            )
-        }
-        Text(
-            text = "$percent%",
-            style = PebbleType.label,
-            color = pal.ink,
-        )
-    }
-}
-
-/** A hairline progress bar. */
-@Composable
-fun ProgressBar(percent: Int, modifier: Modifier = Modifier) {
-    val p by animateFloatAsState(
-        targetValue = (percent / 100f).coerceIn(0f, 1f),
-        animationSpec = tween(420),
-        label = "bar",
-    )
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(6.dp)
-            .clip(RoundedCornerShape(50))
-            .background(pebble.hair),
-    ) {
-        Box(
-            Modifier
-                .fillMaxWidth(p)
-                .height(6.dp)
-                .clip(RoundedCornerShape(50))
-                .background(pebble.accent),
-        )
-    }
-}
-
-/** An in-flight transfer: the ring, who it is with, and how far along it is. */
+/** An in-flight transfer: the cookie tile, the ring, and a thick bar that eases along. */
 @Composable
 fun TransferCard(t: JSONObject, onCancel: (String) -> Unit) {
     val pal = pebble
     val id = t.s("id")
     val size = t.l("size")
     val done = t.l("done")
-    val pct = if (size > 0) ((done * 100) / size).coerceIn(0, 100).toInt() else 0
+    val fraction = if (size > 0) (done.toFloat() / size.toFloat()).coerceIn(0f, 1f) else 0f
+    // One animated fraction drives the ring, the bar and the number, so they never disagree.
+    val shown by animateFloatAsState(
+        targetValue = fraction,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow),
+        label = "transferFraction",
+    )
     val dir = t.s("dir")
     val peer = t.s("peer", "Device").ifEmpty { "Device" }
     val speed = fmtSpeed(t.l("speed"))
     val eta = fmtEta(t.l("eta"))
-    PebbleCard {
-        Column(Modifier.padding(PebbleDim.cardPad)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ProgressRing(pct)
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        text = (if (dir == "send") "Sending to " else "Receiving from ") + peer,
-                        style = PebbleType.row,
-                        color = pal.ink,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = "${t.l("count")} file(s) · ${fmtSize(done)} of ${fmtSize(size)}",
-                        style = PebbleType.caption,
-                        color = pal.muted,
-                        maxLines = 1,
-                    )
-                    val meta = listOf(speed, eta).filter { it.isNotEmpty() }.joinToString(" · ")
-                    if (meta.isNotEmpty()) {
-                        Text(meta, style = PebbleType.caption, color = pal.muted, maxLines = 1)
-                    }
+    val radius = cookieRadius(progress = if (t.s("status") == "active") 0.35f else 0.1f)
+    val fill by animateColorAsState(if (dir == "recv") pal.soft else pal.panel, tween(280), label = "transferFill")
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(radius))
+            .background(fill)
+            .padding(14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CookieTile(
+                icon = if (dir == "send") Icons.Rounded.ArrowUpward else Icons.Rounded.ArrowDownward,
+                size = 46.dp,
+                color = pal.accent,
+                tint = pal.onAccent,
+                iconSize = 20.dp,
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = (if (dir == "send") "Sending to " else "Receiving from ") + peer,
+                    style = PebbleType.row,
+                    color = pal.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "${t.l("count")} file(s) · ${fmtSize(done)} of ${fmtSize(size)}",
+                    style = PebbleType.caption,
+                    color = pal.muted,
+                    maxLines = 1,
+                )
+                val meta = listOf(speed, eta).filter { it.isNotEmpty() }.joinToString(" · ")
+                if (meta.isNotEmpty()) {
+                    Text(meta, style = PebbleType.caption, color = pal.muted, maxLines = 1)
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            ProgressBar(pct)
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                PebblePillAction("Cancel") { onCancel(id) }
+            Spacer(Modifier.width(10.dp))
+            PebbleProgressRing(fraction, size = 46.dp, stroke = 5.dp) {
+                Text("${(shown * 100).toInt()}%", style = PebbleType.tab, color = pal.ink)
             }
+        }
+        Spacer(Modifier.height(12.dp))
+        PebbleProgressBar(fraction, height = 12.dp)
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            PebblePillAction("Cancel") { onCancel(id) }
         }
     }
 }
