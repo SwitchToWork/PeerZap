@@ -490,13 +490,15 @@ fun PebbleSearchField(
     leading: (@Composable () -> Unit)? = null,
 ) {
     val pal = pebble
+    // COUI's search field: the group surface, capsule shape, accent cursor.
+    val searchColors = com.itos.coui.layout.CouiPageDefaults.themeColors()
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(48.dp)
-            .clip(RoundedCornerShape(PebbleDim.pill))
-            .background(pal.chip)
-            .padding(horizontal = 16.dp),
+            .height(52.dp)
+            .clip(com.itos.coui.shape.CouiCapsuleShape)
+            .background(searchColors.card)
+            .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) {
