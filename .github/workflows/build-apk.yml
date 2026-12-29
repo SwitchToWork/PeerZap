@@ -3,7 +3,7 @@ name: Build APK
 # Builds one installable APK on every push and on demand.
 on:
   push:
-    branches: [ main ]
+    branches: [ main, experimental ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
