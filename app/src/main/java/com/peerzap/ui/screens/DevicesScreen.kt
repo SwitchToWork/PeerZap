@@ -111,6 +111,14 @@ fun DevicesScreen(onBack: (() -> Unit)? = null) {
                 PebbleCard {
                     Column(Modifier.padding(PebbleDim.cardPad)) {
                         Text("Not seeing the other device?", style = PebbleType.row, color = pal.ink)
+                        if (PeerZap.directState.isNotEmpty()) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                "Wi-Fi Direct: " + PeerZap.directState,
+                                style = PebbleType.caption,
+                                color = pal.muted,
+                            )
+                        }
                         Spacer(Modifier.height(4.dp))
                         Text(
                             "Check that both phones are on the same Wi-Fi, or near each other with Wi-Fi " +

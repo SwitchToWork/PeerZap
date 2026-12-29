@@ -65,6 +65,10 @@ class QsWifiDirect(c: Context) {
     /** True once the framework says the P2P radio is enabled. */
     @Volatile
     private var p2pEnabled = false
+    /** One line saying what Wi-Fi Direct is doing, for the Devices screen. */
+    @Volatile
+    var state: String = "off"
+        private set
     /** The peer's address on the direct link, once the group is formed. */
     @Volatile
     private var linkedPeerIp: String? = null
@@ -83,9 +87,13 @@ class QsWifiDirect(c: Context) {
             else android.Manifest.permission.ACCESS_FINE_LOCATION
             val granted = ctx.checkSelfPermission(perm) == android.content.pm.PackageManager.PERMISSION_GRANTED
             com.peerzap.qs.QsLog.add("direct", "start: " + perm.substringAfterLast('.') + " granted=" + granted)
-            if (!granted) return
+            if (!granted) {
+                state = "permission missing (" + perm.substringAfterLast('.') + ")"
+                return
+            }
             val m = ctx.getSystemService(Context.WIFI_P2P_SERVICE) as WifiP2pManager?
             if (m == null) {
+                state = "not supported on this phone"
                 com.peerzap.qs.QsLog.add("direct", "no WifiP2pManager on this device")
                 return
             }
@@ -113,6 +121,7 @@ class QsWifiDirect(c: Context) {
             f.addAction(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION)
             ctx.registerReceiver(rx, f)
             started = true
+            state = "starting…"
             com.peerzap.qs.QsLog.add("direct", "wifi direct started")
             discover()
         } catch (t: Throwable) {
@@ -139,6 +148,7 @@ class QsWifiDirect(c: Context) {
         try {
             mgr!!.discoverPeers(ch, object : ActionListener {
                 override fun onSuccess() {
+                    state = if (found.isEmpty()) "scanning…" else found.size.toString() + " peer(s)"
                     com.peerzap.qs.QsLog.add("direct", "peer discovery started")
                 }
 
@@ -146,6 +156,7 @@ class QsWifiDirect(c: Context) {
                     // reason 0 usually means a permission was refused (location on
                     // older Android, NEARBY_WIFI_DEVICES on 13+), or the P2P radio is
                     // not ready yet right after initialize()
+                    state = "discovery failed" + reasonName(reason)
                     com.peerzap.qs.QsLog.add("direct", "discoverPeers failed, reason=" + reason + reasonName(reason))
                 }
             })
@@ -202,6 +213,7 @@ class QsWifiDirect(c: Context) {
                             found.put(d.deviceAddress, toDevice(d))
                         }
                     }
+                    state = if (peers.isEmpty()) "scanning…" else peers.size.toString() + " peer(s)"
                     com.peerzap.qs.QsLog.add("direct", "peers: " + peers.size)
                 }
             })

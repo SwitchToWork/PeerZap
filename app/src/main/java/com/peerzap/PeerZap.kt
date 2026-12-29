@@ -51,6 +51,8 @@ object PeerZap {
     var running by mutableStateOf(false)
         private set
     var localIp by mutableStateOf("")
+    /** What Wi-Fi Direct is doing right now, shown on the Devices screen. */
+    var directState by mutableStateOf("")
         private set
     var settings by mutableStateOf(SettingsState())
         private set
@@ -210,6 +212,7 @@ object PeerZap {
             running = d.isRunning()
             if (localIpCached.isEmpty()) localIpCached = localIp()
             localIp = localIpCached
+            directState = qsDirect?.state ?: ""
             if (settingsDirty) {
                 settings = readSettings()
                 settingsDirty = false
