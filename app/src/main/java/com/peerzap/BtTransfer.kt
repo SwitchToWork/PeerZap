@@ -58,7 +58,7 @@ class BtTransfer private constructor(c: Context) {
         }
     }
 
-    private val ctx: Context
+    private val ctx: Context = c
     private val manager: BluetoothManager? = c.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager?
     private val adapter: BluetoothAdapter? = manager?.adapter
 
