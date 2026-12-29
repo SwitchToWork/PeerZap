@@ -79,6 +79,7 @@ object PeerZap {
     private var qsBrowser: QsBrowser? = null
     private var qsSender: QsSender? = null
     private var qsDirect: QsWifiDirect? = null
+    private var bt: BtTransfer? = null
 
     /** Live outbound Quick Share transfer, shaped like a TransferManager transfer. */
     private var liveSend: String? = null
@@ -170,6 +171,7 @@ object PeerZap {
             toList(d.devices()).let(all::addAll)
             qsBrowser?.let { toList(it.devices()).let(all::addAll) }
             qsDirect?.let { toList(it.devices()).let(all::addAll) }
+            bt?.let { toList(it.devices()).let(all::addAll) }
             devices = all
 
             val act = ArrayList<JSONObject>()
@@ -297,6 +299,7 @@ object PeerZap {
                 if (Store(app).qsCompat()) startQsCompat()
                 // Wi-Fi Direct discovery stops by itself after a while; keep it re-armed.
                 qsDirect?.ensureDiscovering()
+                bt?.ensureDiscovering()
             }
             refresh()
         } catch (_: Throwable) {
@@ -332,6 +335,11 @@ object PeerZap {
         try {
             if (qsBrowser == null) qsBrowser = QsBrowser(app)
             qsBrowser?.start()
+        } catch (_: Throwable) {
+        }
+        try {
+            if (bt == null) bt = BtTransfer.get(app)
+            bt?.start()
         } catch (_: Throwable) {
         }
         refresh()
@@ -392,6 +400,10 @@ object PeerZap {
             qsDirect?.stop()
         } catch (_: Throwable) {
         }
+        try {
+            bt?.stop()
+        } catch (_: Throwable) {
+        }
     }
 
     // ------------------------------------------------------------- discovery
@@ -415,7 +427,9 @@ object PeerZap {
     }
 
     fun sendTo(deviceId: String): String? {
-        val dev = Discovery.get(app).deviceById(deviceId)
+        // A Wi-Fi peer comes from the beacon list; a Bluetooth peer from BtTransfer. Both then run
+        // the same TransferManager protocol (over TCP or over RFCOMM).
+        val dev = Discovery.get(app).deviceById(deviceId) ?: bt?.deviceById(deviceId)
         if (dev == null) {
             QsLog.add("send", "sendTo($deviceId): device not in the list any more")
             return null

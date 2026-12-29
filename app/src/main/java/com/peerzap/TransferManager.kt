@@ -131,7 +131,7 @@ class TransferManager private constructor(c: Context) {
 
     private class Incoming {
         var id: String? = null
-        var sock: Socket? = null
+        var closer: (() -> Unit)? = null
         var offer: JSONObject? = null
         var record: JSONObject? = null
         var decided = false
@@ -255,7 +255,7 @@ class TransferManager private constructor(c: Context) {
 
     private fun doSend(id: String, dev: JSONObject, files: List<JSONObject>) {
         val rec = active[id]
-        var sock: Socket? = null
+        var closer: (() -> Unit)? = null
         val temps = ArrayList<File>()
         try {
             // resolve any unknown sizes by staging to a temp file first
@@ -272,14 +272,25 @@ class TransferManager private constructor(c: Context) {
             }
             val fl: List<JSONObject> = norm
 
-            val ip = dev.optString("ip")
-            val port = dev.optInt("port", Discovery.TRANSFER_PORT)
-            sock = Socket()
-            sock!!.connect(InetSocketAddress(ip, port), 8000)
-            sock!!.tcpNoDelay = true
-
-            val out = BufferedOutputStream(sock!!.getOutputStream(), 64 * 1024)
-            val input = BufferedInputStream(sock!!.getInputStream())
+            val out: OutputStream
+            val input: InputStream
+            if (dev.optString("id").startsWith("bt:")) {
+                // A Bluetooth peer: same wire protocol, carried over RFCOMM.
+                val bs = BtTransfer.get(ctx).connect(dev.optString("id"))
+                    ?: throw IOException("Could not reach " + dev.optString("name", "the device") + " over Bluetooth")
+                closer = { try { bs.close() } catch (ignored: Throwable) {} }
+                out = BufferedOutputStream(bs.outputStream, 64 * 1024)
+                input = BufferedInputStream(bs.inputStream)
+            } else {
+                val ip = dev.optString("ip")
+                val port = dev.optInt("port", Discovery.TRANSFER_PORT)
+                val sock = Socket()
+                sock.connect(InetSocketAddress(ip, port), 8000)
+                sock.tcpNoDelay = true
+                closer = { close(sock) }
+                out = BufferedOutputStream(sock.getOutputStream(), 64 * 1024)
+                input = BufferedInputStream(sock.getInputStream())
+            }
 
             val offer = JSONObject()
             offer.put("t", "offer")
@@ -307,12 +318,12 @@ class TransferManager private constructor(c: Context) {
             val rt = reply.optString("t", "")
             if ("reject" == rt) {
                 finish(id, "rejected", "Declined by " + dev.optString("name", "device"))
-                close(sock)
+                closer?.invoke()
                 return
             }
             if ("accept" != rt) {
                 finish(id, "failed", "No response from " + dev.optString("name", "device"))
-                close(sock)
+                closer?.invoke()
                 return
             }
 
@@ -350,7 +361,7 @@ class TransferManager private constructor(c: Context) {
             doneMsg.put("t", "done")
             writeLine(out, doneMsg)
             out.flush()
-            close(sock)
+            closer?.invoke()
 
             val entry = historyEntry(rec, "completed", done, null)
             finish(id, "completed", null)
@@ -360,13 +371,13 @@ class TransferManager private constructor(c: Context) {
                     rec.optInt("count", 1), false)
             toast("Sent " + rec.optInt("count", 1) + " file(s) to " + rec.optString("peer", "device"))
         } catch (c: Cancelled) {
-            close(sock)
+            closer?.invoke()
             val entry = historyEntry(rec, "cancelled", rec!!.optLong("done", 0), "Cancelled")
             finish(id, "cancelled", "Cancelled")
             store.addHistory(entry)
             notifyHistory()
         } catch (e: Exception) {
-            close(sock)
+            closer?.invoke()
             val msg = if (e.message == null) e.javaClass.simpleName else e.message!!
             val entry = historyEntry(rec, "failed", rec!!.optLong("done", 0), msg)
             finish(id, "failed", msg)
@@ -404,16 +415,24 @@ class TransferManager private constructor(c: Context) {
     // -------------------------------------------------------------- receiving
 
     private fun handleIncoming(s: Socket) {
+        try { s.tcpNoDelay = true } catch (ignored: Throwable) {}
+        val addr = try { if (s.inetAddress == null) "" else s.inetAddress.hostAddress } catch (t: Throwable) { "" }
+        handleStream(BufferedInputStream(s.getInputStream()), BufferedOutputStream(s.getOutputStream()), addr) {
+            close(s)
+        }
+    }
+
+    /**
+     * Handles one incoming offer on any stream pair — a TCP socket on Wi-Fi, or a Bluetooth
+     * link. The wire protocol is the same either way.
+     */
+    fun handleStream(input: InputStream, out: OutputStream, addr: String, closer: () -> Unit) {
         var id: String? = null
         try {
-            s.tcpNoDelay = true
-            val input = BufferedInputStream(s.getInputStream())
-            val out = BufferedOutputStream(s.getOutputStream())
-
             val line = readLine(input)
-            if (line == null) { close(s); return }
+            if (line == null) { closer(); return }
             val offer = JSONObject(line)
-            if ("offer" != offer.optString("t", "")) { close(s); return }
+            if ("offer" != offer.optString("t", "")) { closer(); return }
 
             val tid = offer.optString("id", newId())
             id = tid
@@ -421,7 +440,7 @@ class TransferManager private constructor(c: Context) {
 
             val inc = Incoming()
             inc.id = tid
-            inc.sock = s
+            inc.closer = closer
             inc.offer = offer
 
             val rec = newRecord(tid, "recv", offer.optString("name", "Device"), "")
@@ -435,7 +454,7 @@ class TransferManager private constructor(c: Context) {
             rec.put("count", files.length())
             rec.put("size", total)
             rec.put("status", "waiting")
-            rec.put("ip", if (s.inetAddress == null) "" else s.inetAddress.hostAddress)
+            rec.put("ip", addr)
             inc.record = rec
 
             synchronized(this) { incoming[tid] = inc; active[tid] = rec }
@@ -464,7 +483,7 @@ class TransferManager private constructor(c: Context) {
                 val rej = JSONObject()
                 rej.put("t", "reject")
                 try { writeLine(out, rej) } catch (ignored: Throwable) {}
-                close(s)
+                closer()
                 val entry = historyEntry(rec, "rejected", 0, "Declined")
                 finish(tid, "rejected", "Declined")
                 store.addHistory(entry)
@@ -511,7 +530,7 @@ class TransferManager private constructor(c: Context) {
             }
 
             try { readLine(input) } catch (ignored: Throwable) {}
-            close(s)
+            closer()
 
             rec.put("saved", saved)
             val entry = historyEntry(rec, "completed", done, null)
@@ -523,14 +542,14 @@ class TransferManager private constructor(c: Context) {
                     files.length(), true)
             toast("Received " + files.length() + " file(s) from " + offer.optString("name", "device"))
         } catch (c: Cancelled) {
-            close(s)
+            closer()
             val rec = if (id == null) null else active[id]
             val entry = historyEntry(rec, "cancelled", if (rec == null) 0L else rec.optLong("done", 0), "Cancelled")
             finish(id, "cancelled", "Cancelled")
             store.addHistory(entry)
             notifyHistory()
         } catch (e: Exception) {
-            close(s)
+            closer()
             val rec = if (id == null) null else active[id]
             val msg = if (e.message == null) e.javaClass.simpleName else e.message!!
             val entry = historyEntry(rec, "failed", if (rec == null) 0L else rec.optLong("done", 0), msg)
@@ -561,8 +580,7 @@ class TransferManager private constructor(c: Context) {
         if (inc != null) {
             synchronized(inc.lock) { inc.decided = true; inc.accepted = false; inc.lock.tmNotifyAll() }
         }
-        val s = if (inc != null) inc.sock else null
-        close(s)
+        try { inc?.closer?.invoke() } catch (ignored: Throwable) {}
     }
 
     private fun isCancelled(id: String?): Boolean {

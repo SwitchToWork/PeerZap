@@ -74,6 +74,10 @@ class MainActivity : ComponentActivity() {
         } else {
             want.add(Manifest.permission.ACCESS_FINE_LOCATION)
         }
+        if (Build.VERSION.SDK_INT >= 31) {
+            want.add(Manifest.permission.BLUETOOTH_CONNECT)
+            want.add(Manifest.permission.BLUETOOTH_SCAN)
+        }
         try {
             askPermissions.launch(want.toTypedArray())
         } catch (_: Throwable) {

@@ -250,9 +250,10 @@ fun DeviceRow(d: JSONObject, hasPending: Boolean, onClick: () -> Unit) {
     val pal = pebble
     val sub = buildString {
         append(d.s("ip"))
-        if (d.b("direct")) append(" · Direct link")
-        else if (d.s("model").isNotEmpty()) append(" · " + d.s("model"))
-        if (d.b("stock")) append(" · Quick Share")
+        fun sep() { if (isNotEmpty()) append(" · ") }
+        if (d.b("direct")) { sep(); append("Direct link") }
+        else if (d.s("model").isNotEmpty()) { sep(); append(d.s("model")) }
+        if (d.b("stock")) { sep(); append("Quick Share") }
     }
     PebbleNavRow(
         title = d.s("name", "Device").ifEmpty { "Device" },
