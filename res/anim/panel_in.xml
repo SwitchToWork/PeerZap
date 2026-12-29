@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fade only. The sheet inside the page already slides up on a spring, and stacking a window
+     translate on top of a page translate moved the panel twice as far, over two different
+     durations and two different easings - which is what read as jitter. One layer owns the
+     motion now; the window just avoids a hard pop. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+     android:interpolator="@android:interpolator/decelerate_quad">
+    <alpha
+        android:fromAlpha="0"
+        android:toAlpha="1"
+        android:duration="150" />
+</set>
