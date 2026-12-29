@@ -205,19 +205,27 @@ class BtTransfer private constructor(c: Context) {
         try {
             if (!hasConnect()) return
             val addr = d.address ?: return
-            val name = d.name ?: if (fromScan) "Bluetooth device" else return
+            val raw = try { d.name } catch (t: Throwable) { null }
+            val name = if (raw.isNullOrBlank()) "Bluetooth device" else raw.trim()
             val o = JSONObject()
             o.put("id", "bt:" + addr)
             o.put("name", name)
-            o.put("ip", "")
+            // No IP on a Bluetooth link — the address goes in the "ip" slot so the row shows
+            // which device it is (and the name is the real one once the phone has read it).
+            o.put("ip", addr)
             o.put("port", 0)
             o.put("address", addr)
             o.put("model", "Bluetooth")
             o.put("bt", true)
             o.put("direct", false)
             synchronized(this) {
+                val before = found[addr]
                 found[addr] = o
                 if (d.bondState == BluetoothDevice.BOND_BONDED) bonded[addr] = o
+                // Name can arrive after the first sighting — log it when it changes.
+                if (before == null || before.optString("name") != name) {
+                    com.peerzap.qs.QsLog.add("bt", "device: " + name + " (" + addr + ")")
+                }
             }
         } catch (t: Throwable) {
             com.peerzap.qs.QsLog.add("bt", "addDevice failed: " + t.message)
