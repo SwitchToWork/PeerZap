@@ -294,7 +294,7 @@ private fun SendBody(
                     Column(Modifier.weight(1f)) {
                         Text("Scanning the network…", style = PebbleType.row, color = pal.ink)
                         Text(
-                            "Both phones need to be on the same Wi-Fi with PeerZap open.",
+                            "Same Wi-Fi with PeerZap open — or bring both phones close and Wi-Fi Direct finds them.",
                             style = PebbleType.body,
                             color = pal.muted,
                         )

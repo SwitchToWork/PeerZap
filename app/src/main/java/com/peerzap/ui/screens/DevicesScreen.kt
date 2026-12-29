@@ -87,7 +87,8 @@ fun DevicesScreen(onBack: (() -> Unit)? = null) {
                     PebbleCard {
                         PebbleEmpty(
                             title = "No devices found yet.",
-                            message = "Both devices must be on the same Wi-Fi network and have PeerZap open.",
+                            message = "Both devices on the same Wi-Fi with PeerZap open — or near each other, " +
+                                "where Wi-Fi Direct links them without a shared network.",
                         )
                     }
                 }
@@ -112,8 +113,9 @@ fun DevicesScreen(onBack: (() -> Unit)? = null) {
                         Text("Not seeing the other device?", style = PebbleType.row, color = pal.ink)
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "Check that both phones are on the same Wi-Fi (not one on mobile data), and that " +
-                                "\"Visible to nearby devices\" is on.",
+                            "Check that both phones are on the same Wi-Fi, or near each other for Wi-Fi Direct, " +
+                                "and that \"Visible to nearby devices\" is on. Mobile data alone cannot reach " +
+                                "the other phone — neither phone has a route to it without a shared network.",
                             style = PebbleType.body,
                             color = pal.muted,
                         )
