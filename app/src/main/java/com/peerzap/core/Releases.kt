@@ -23,19 +23,63 @@ data class Release(
 object Releases {
     const val REPO = "SwitchToWork/PeerZap"
 
-    /** The releases, newest first. Returns a failure with a readable message when GitHub can't be read. */
-    fun fetch(): Result<List<Release>> =
+    /**
+     * The releases, newest first. Returns a failure with a readable message when GitHub can't be read.
+     *
+     * GitHub rate-limits the API per IP, and a phone shares its IP with everyone else on that
+     * network, so a plain GET fails often. Three things keep the page working anyway: the request
+     * carries the ETag of the last answer (a 304 does not count against the budget), the last
+     * good list is cached and used when GitHub says no, and when there is no cache the tag is
+     * read from github.com's own /releases/latest redirect, which is not the API.
+     */
+    fun fetch(ctx: android.content.Context? = null): Result<List<Release>> =
         runCatching {
-            val body = com.peerzap.Updater.fetchReleases(REPO, "release")
-            val arr = JSONArray(body)
-            val out = ArrayList<Release>(arr.length())
-            for (i in 0 until arr.length()) {
-                val r = arr.optJSONObject(i) ?: continue
-                if (r.optBoolean("draft", false)) continue
-                out.add(parse(r))
+            val st = ctx?.let { com.peerzap.Store(it) }
+            val cached = st?.releaseCacheJson()
+            try {
+                val f = com.peerzap.Updater.fetchReleasesConditional(REPO, "release", st?.releaseEtag())
+                if (f.notModified) {
+                    if (cached != null) return@runCatching parseList(cached)
+                    val body = com.peerzap.Updater.fetchReleases(REPO, "release")
+                    st?.setReleaseCache(body, null)
+                    return@runCatching parseList(body)
+                }
+                val body = f.body ?: throw java.io.IOException("GitHub sent an empty answer")
+                st?.setReleaseCache(body, f.etag)
+                parseList(body)
+            } catch (t: Throwable) {
+                val fromCache = if (cached != null) runCatching { parseList(cached) }.getOrNull() else null
+                fromCache ?: fallbackViaWeb() ?: throw t
             }
-            out
         }
+
+    private fun parseList(body: String): List<Release> {
+        val arr = JSONArray(body)
+        val out = ArrayList<Release>(arr.length())
+        for (i in 0 until arr.length()) {
+            val r = arr.optJSONObject(i) ?: continue
+            if (r.optBoolean("draft", false)) continue
+            out.add(parse(r))
+        }
+        return out
+    }
+
+    /** No API answer and nothing cached: read the newest tag off the plain releases page. */
+    private fun fallbackViaWeb(): List<Release>? {
+        val tag = com.peerzap.Updater.latestTagViaRedirect(REPO) ?: return null
+        val ver = tag.removePrefix("v")
+        return listOf(
+            Release(
+                version = ver,
+                notes = "",
+                apkUrl = "https://github.com/$REPO/releases/download/$tag/PeerZap-$tag.apk",
+                pageUrl = "https://github.com/$REPO/releases/tag/$tag",
+                published = "",
+                sizeBytes = 0,
+                preRelease = false,
+            ),
+        )
+    }
 
     private fun parse(r: JSONObject): Release {
         var apkUrl: String? = null

@@ -95,7 +95,7 @@ fun UpdateScreen(
         if (state is UpdateState.Checking) return
         state = UpdateState.Checking
         scope.launch {
-            val result = withContext(Dispatchers.IO) { Releases.fetch() }
+            val result = withContext(Dispatchers.IO) { Releases.fetch(context) }
             state = result.fold(
                 onSuccess = { list ->
                     val newer = list.firstOrNull { Releases.isNewer(it.version, BuildConfig.VERSION_NAME) }

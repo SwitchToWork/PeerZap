@@ -101,6 +101,15 @@ class Store(c: Context) {
     fun iconStyle(): String? = sp.getString("iconStyle", "light")
     fun setIconStyle(v: String?) { sp.edit().putString("iconStyle", v).apply() }
 
+    /** The last release list GitHub gave us, and its ETag, so a rate-limited check still answers. */
+    fun releaseCacheJson(): String? = sp.getString("releaseCache", null)
+
+    fun releaseEtag(): String? = sp.getString("releaseEtag", null)
+
+    fun setReleaseCache(json: String?, etag: String?) {
+        sp.edit().putString("releaseCache", json).putString("releaseEtag", etag).apply()
+    }
+
     /** Bluetooth transfer / discovery — off by default, switched on in Settings. */
     fun btEnabled(): Boolean = sp.getBoolean("bt", false)
 

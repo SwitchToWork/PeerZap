@@ -67,6 +67,78 @@ internal class Updater private constructor() {
             return c
         }
 
+        /**
+         * One answer from GitHub. [notModified] means the caller's cached copy is still good —
+         * a 304 costs nothing against GitHub's per-IP request budget, where a fresh 200 does.
+         */
+        internal class Fetched(val body: String?, val etag: String?, val notModified: Boolean)
+
+        /** The release list, asking GitHub to answer 304 when the caller's copy is still current. */
+        @JvmStatic
+        fun fetchReleasesConditional(repo: String?, channel: String?, etag: String?): Fetched {
+            if (repo == null || !repo.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")))
+                throw IOException("Repository must be owner/name")
+            val u = URL(API + repo + "/releases?per_page=10")
+            val c = open(u)
+            try {
+                if (etag != null && etag.isNotEmpty()) c.setRequestProperty("If-None-Match", etag)
+                val code = c.responseCode
+                if (code == 304) return Fetched(null, etag, true)
+                if (code == 403 || code == 429) throw IOException("GitHub is rate-limiting this device. Try again later.")
+                if (code == 404) throw IOException("Repository not found: " + repo)
+                if (code != 200) throw IOException("GitHub answered " + code)
+                val input = c.inputStream
+                val b = ByteArrayOutputStream()
+                val buf = ByteArray(8192)
+                var n = 0
+                try {
+                    while (true) {
+                        n = input.read(buf)
+                        if (n <= 0) break
+                        b.write(buf, 0, n)
+                        if (b.size() > 1024 * 1024) throw IOException("Answer too large")
+                    }
+                } finally {
+                    input.close()
+                }
+                return Fetched(b.toString("UTF-8"), c.getHeaderField("ETag"), false)
+            } finally {
+                c.disconnect()
+            }
+        }
+
+        /**
+         * The newest tag, read from github.com's own /releases/latest redirect.
+         *
+         * That page is not the API and is not rate-limited by the same budget, so it still answers
+         * when api.github.com has told this IP to come back later.
+         */
+        @JvmStatic
+        fun latestTagViaRedirect(repo: String?): String? {
+            if (repo == null) return null
+            try {
+                val u = URL("https://github.com/" + repo + "/releases/latest")
+                val c = u.openConnection() as HttpURLConnection
+                c.connectTimeout = 10000
+                c.readTimeout = 10000
+                c.instanceFollowRedirects = false
+                c.setRequestProperty("User-Agent", "PeerZap-Updater")
+                try {
+                    val code = c.responseCode
+                    if (code in 300..399) {
+                        val loc = c.getHeaderField("Location") ?: return null
+                        val i = loc.lastIndexOf("/tag/")
+                        if (i >= 0) return loc.substring(i + 5)
+                    }
+                    return null
+                } finally {
+                    c.disconnect()
+                }
+            } catch (t: Throwable) {
+                return null
+            }
+        }
+
         /** The release list for a repository, as JSON. Returns the body or throws. */
         @JvmStatic
         fun fetchReleases(repo: String?, channel: String?): String {
