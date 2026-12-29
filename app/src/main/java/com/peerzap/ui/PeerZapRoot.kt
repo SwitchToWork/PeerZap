@@ -31,11 +31,15 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import com.peerzap.PeerZap
 import com.peerzap.ui.components.PebbleBottomBar
 import com.peerzap.ui.components.PeerZapTab
+import com.peerzap.ui.screens.AboutScreen
 import com.peerzap.ui.screens.DevicesScreen
+import com.peerzap.ui.screens.DeveloperScreen
 import com.peerzap.ui.screens.FilesScreen
 import com.peerzap.ui.screens.SettingsScreen
 import com.peerzap.ui.screens.ShareScreen
 import com.peerzap.ui.screens.TransfersScreen
+import com.peerzap.ui.screens.UpdateScreen
+import com.peerzap.ui.screens.WhatsNewScreen
 import com.peerzap.ui.theme.PebblePal
 import com.peerzap.ui.theme.PebblePalette
 import com.peerzap.ui.theme.PeerZapTheme
@@ -67,7 +71,8 @@ fun PeerZapRoot(
 
     PeerZapTheme(pal) {
         var tab by rememberSaveable { mutableStateOf(PeerZapTab.Share) }
-        var settingsOpen by rememberSaveable { mutableStateOf(false) }
+        // "tabs" is the four tabs; everything else is a page that sits over them.
+        var screen by rememberSaveable { mutableStateOf("tabs") }
 
         // The old page polled the bridge every 2.5 s and that poll re-armed the engine;
         // the screens keep that up so a stopped listener is restarted on its own.
@@ -78,13 +83,38 @@ fun PeerZapRoot(
             }
         }
 
-        BackHandler(enabled = settingsOpen) { settingsOpen = false }
-        BackHandler(enabled = !settingsOpen && tab != PeerZapTab.Share) { tab = PeerZapTab.Share }
-        BackHandler(enabled = !settingsOpen && tab == PeerZapTab.Share) { onExit() }
+        val onTabs = screen == "tabs"
+        BackHandler(enabled = !onTabs) {
+            screen = when (screen) {
+                "developer", "whatsnew", "update" -> "about"
+                else -> "tabs"
+            }
+        }
+        BackHandler(enabled = onTabs && tab != PeerZapTab.Share) { tab = PeerZapTab.Share }
+        BackHandler(enabled = onTabs && tab == PeerZapTab.Share) { onExit() }
 
         Box(Modifier.fillMaxSize().background(pal.bg)) {
-            if (settingsOpen) {
-                SettingsScreen(onBack = { settingsOpen = false })
+            if (!onTabs) {
+                when (screen) {
+                    "settings" -> SettingsScreen(
+                        onBack = { screen = "tabs" },
+                        onOpenAbout = { screen = "about" },
+                        onOpenWhatsNew = { screen = "whatsnew" },
+                        onOpenUpdate = { screen = "update" },
+                    )
+                    "about" -> AboutScreen(
+                        onBack = { screen = "settings" },
+                        onOpenDeveloper = { screen = "developer" },
+                        onOpenWhatsNew = { screen = "whatsnew" },
+                        onOpenUpdate = { screen = "update" },
+                    )
+                    "developer" -> DeveloperScreen(onBack = { screen = "about" })
+                    "whatsnew" -> WhatsNewScreen(onDone = { screen = "about" })
+                    "update" -> UpdateScreen(
+                        onBack = { screen = "about" },
+                        onOpenWhatsNew = { screen = "whatsnew" },
+                    )
+                }
             } else {
                 Scaffold(
                     containerColor = pal.bg,
@@ -107,7 +137,7 @@ fun PeerZapRoot(
                                     onChooseFiles = onPickFiles,
                                     onOpenDevices = { tab = PeerZapTab.Devices },
                                     onOpenTransfers = { tab = PeerZapTab.Transfers },
-                                    onOpenSettings = { settingsOpen = true },
+                                    onOpenSettings = { screen = "settings" },
                                 )
 
                                 PeerZapTab.Devices -> DevicesScreen(onBack = { tab = PeerZapTab.Share })

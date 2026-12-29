@@ -1,0 +1,40 @@
+VERSION: 1.0.0
+DATE: 2026-12-29
+STATUS: released
+
+PeerZap, the native release
+
+The app, rebuilt
+
+- PeerZap is now a native Kotlin app in Jetpack Compose, in PebbleTube's design language: OneGitSans, the sage palette with light, dark and pitch black, and an accent that tints the whole page.
+- Four tabs — Share, Devices, Transfers and Files — with a bottom bar that slides its pill to the open tab.
+- Settings in Pebble's groups: device name and visibility, receiving, appearance, Quick Share, diagnostics and about.
+- The whole sharing engine ported to Kotlin: UDP discovery, the TCP offer/accept/stream transfer, the file manager, the updater and the Quick Share wire protocol.
+
+Sending and receiving
+
+- Nearby devices found over a UDP beacon, an mDNS browse for stock Quick Share senders, and Wi-Fi Direct.
+- Send to a device, accept or decline an incoming request, cancel a transfer, with live progress, speed and ETA.
+- Transfer history, notifications for incoming and completed files, and a foreground service that finishes a transfer after the UI closes.
+
+The panel
+
+- A Material 3 expressive sheet: cookie-shaped tiles that spring in, a rounded card whose shape and colour answer its state, a spring-drawn progress ring and a thick bar, and drag-down to dismiss.
+- The panel now pops up on its own when a file arrives, on the Receive tab (needs Display over other apps; Settings offers the grant).
+- Send and Receive segments, the queued files, the devices around you and the incoming requests in one place.
+
+Files
+
+- Twelve categories with live counts, search, a folder browser, and Open, Send with PeerZap or Share with another app from the row's sheet.
+
+Fixed
+
+- The engine re-arms every 2.5 seconds like the old page did, so a listener that lost its port comes back on its own.
+- The Quick Share consent card answers the Quick Share listener instead of the LAN one.
+- Diagnostics log with a Copy log button, recording discovery, the receive server, sends and every transfer toast.
+
+About, What's new and Update
+
+- About: the app, the creator BonkerUnkil (Bonki), the Telegram channel and support group, the profile picture, GitHub, the licence and the device.
+- What's new: the notes for this build, bundled in the app.
+- Update: reads the project's GitHub releases, shows the changelog one card per line, downloads the APK with progress and opens the installer.

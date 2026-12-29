@@ -30,6 +30,8 @@ import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Article
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Update
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -48,11 +50,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
 import com.peerzap.PeerZap
-import com.peerzap.Updater
 import com.peerzap.ui.ACCENT_CHOICES
 import com.peerzap.ui.theme.PebbleCard
-import com.peerzap.ui.theme.PebbleDim
 import com.peerzap.ui.theme.PebbleDivider
+import com.peerzap.ui.theme.PebbleNavRow
+import com.peerzap.ui.theme.PebbleDim
 import com.peerzap.ui.theme.PebbleGroup
 import com.peerzap.ui.theme.PebblePill
 import com.peerzap.ui.theme.PebblePrimaryButton
@@ -71,66 +73,18 @@ import org.json.JSONObject
 /** The Settings page: device, receiving, appearance, Quick Share, diagnostics, update. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit) {
+fun SettingsScreen(
+    onBack: () -> Unit,
+    onOpenAbout: () -> Unit = {},
+    onOpenWhatsNew: () -> Unit = {},
+    onOpenUpdate: () -> Unit = {},
+) {
     val pal = pebble
     val st = PeerZap.settings
     var name by remember(st.deviceName) { mutableStateOf(st.deviceName) }
     var saveDir by remember(st.saveDir) { mutableStateOf(st.saveDir) }
     var log by remember { mutableStateOf<String?>(null) }
-    var updateStatus by remember { mutableStateOf("") }
-    var updateUrl by remember { mutableStateOf("") }
-    var updateTag by remember { mutableStateOf("") }
-    var checking by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-
-    fun checkUpdate() {
-        if (checking) return
-        checking = true
-        updateStatus = "Checking…"
-        scope.launch {
-            val res = withContext(Dispatchers.IO) {
-                runCatching {
-                    val list = Updater.fetchReleases("BonkerUnkilBonki/PeerZap", "release")
-                    val arr = org.json.JSONArray(list)
-                    val best = Updater.pick(arr, true)
-                    best
-                }.getOrNull()
-            }
-            checking = false
-            if (res == null) {
-                updateStatus = "Update check failed"
-                return@launch
-            }
-            val tag = res.optString("tag", res.optString("tag_name", ""))
-            val url = res.optString("url", res.optString("apk", ""))
-            if (tag.isEmpty() || url.isEmpty()) {
-                updateStatus = "You are on the latest version (${st.version})"
-            } else {
-                updateTag = tag
-                updateUrl = url
-                updateStatus = "Update available: $tag"
-            }
-        }
-    }
-
-    fun downloadUpdate() {
-        updateStatus = "Downloading $updateTag…"
-        scope.launch {
-            val ok = withContext(Dispatchers.IO) {
-                runCatching {
-                    val apk = Updater.downloadApk(PeerZap.app, updateUrl, updateTag, object : Updater.Progress {
-                        override fun onProgress(done: Long, total: Long) {}
-                    })
-                    apk
-                }.getOrNull()
-            }
-            if (ok == null) {
-                updateStatus = "Download failed"
-            } else {
-                updateStatus = "Downloaded — opening the installer"
-            }
-        }
-    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -365,53 +319,30 @@ fun SettingsScreen(onBack: () -> Unit) {
 
         item {
             Column(Modifier.padding(horizontal = PebbleDim.gutter)) {
-                PebbleGroup(header = "Update") {
-                    Column(Modifier.padding(PebbleDim.cardPad)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Update, null, tint = pal.ink, modifier = Modifier.size(22.dp))
-                            Spacer(Modifier.width(14.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text("App update", style = PebbleType.row, color = pal.ink)
-                                Text(
-                                    if (updateStatus.isEmpty()) "Current version ${st.version} (${st.versionCode})" else updateStatus,
-                                    style = PebbleType.body,
-                                    color = pal.muted,
-                                )
-                            }
-                        }
-                        Spacer(Modifier.height(12.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Box(Modifier.weight(1f)) {
-                                PebblePrimaryButton(
-                                    if (checking) "Checking…" else "Check for updates",
-                                    { checkUpdate() },
-                                    enabled = !checking,
-                                )
-                            }
-                            if (updateUrl.isNotEmpty()) {
-                                Box(Modifier.weight(1f)) {
-                                    PebblePrimaryButton("Download", { downloadUpdate() })
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        item {
-            Column(Modifier.padding(horizontal = PebbleDim.gutter)) {
                 PebbleGroup(header = "About") {
-                    Column(Modifier.padding(PebbleDim.cardPad)) {
-                        Text("PeerZap ${st.version}", style = PebbleType.row, color = pal.ink)
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            "Direct, fast, effortless nearby file sharing. The look follows PebbleTube's " +
-                                "design system (Pebble, GPL-3.0).",
-                            style = PebbleType.body,
-                            color = pal.muted,
-                        )
-                    }
+                    PebbleNavRow(
+                        title = "About",
+                        subtitle = "The app, the creator and the licence",
+                        icon = Icons.Rounded.Info,
+                        chevron = true,
+                        onClick = onOpenAbout,
+                    )
+                    PebbleDivider(startInset = PebbleDim.cardPad)
+                    PebbleNavRow(
+                        title = "What's new",
+                        subtitle = "Release notes for ${st.version}",
+                        icon = Icons.Rounded.Article,
+                        chevron = true,
+                        onClick = onOpenWhatsNew,
+                    )
+                    PebbleDivider(startInset = PebbleDim.cardPad)
+                    PebbleNavRow(
+                        title = "Update",
+                        subtitle = "Check for a newer build",
+                        icon = Icons.Rounded.Update,
+                        chevron = true,
+                        onClick = onOpenUpdate,
+                    )
                 }
             }
         }
