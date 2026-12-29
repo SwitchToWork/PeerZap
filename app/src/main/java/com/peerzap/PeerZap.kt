@@ -136,6 +136,7 @@ object PeerZap {
                 }
 
                 override fun onToast(text: String) {
+                    QsLog.add("transfer", text)
                     uiHandler.post { toast(text) }
                 }
             },
