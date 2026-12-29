@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 
+import com.peerzap.qs.QsLog
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -275,12 +276,27 @@ class TransferManager private constructor(c: Context) {
             val out: OutputStream
             val input: InputStream
             if (dev.optString("id").startsWith("bt:")) {
-                // A Bluetooth peer: same wire protocol, carried over RFCOMM.
+                // A Bluetooth peer: same wire protocol, carried over RFCOMM — and before using it,
+                // ask the peer to stand up a Wi-Fi Direct group so the file can go over Wi-Fi
+                // (that is the link that works between two different Wi-Fi networks).
                 val bs = BtTransfer.get(ctx).connect(dev.optString("id"))
                     ?: throw IOException("Could not reach " + dev.optString("name", "the device") + " over Bluetooth")
-                closer = { try { bs.close() } catch (ignored: Throwable) {} }
-                out = BufferedOutputStream(bs.outputStream, 64 * 1024)
-                input = BufferedInputStream(bs.inputStream)
+                val bOut = BufferedOutputStream(bs.outputStream, 64 * 1024)
+                val bIn = BufferedInputStream(bs.inputStream)
+                val wifiIp = tryWifiUpgrade(bOut, bIn)
+                if (wifiIp != null) {
+                    try { bs.close() } catch (ignored: Throwable) {}
+                    val sock = Socket()
+                    sock.connect(InetSocketAddress(wifiIp, Discovery.TRANSFER_PORT), 8000)
+                    sock.tcpNoDelay = true
+                    closer = { close(sock) }
+                    out = BufferedOutputStream(sock.getOutputStream(), 64 * 1024)
+                    input = BufferedInputStream(sock.getInputStream())
+                } else {
+                    closer = { try { bs.close() } catch (ignored: Throwable) {} }
+                    out = bOut
+                    input = bIn
+                }
             } else {
                 val ip = dev.optString("ip")
                 val port = dev.optInt("port", Discovery.TRANSFER_PORT)
@@ -389,6 +405,41 @@ class TransferManager private constructor(c: Context) {
         }
     }
 
+    /**
+     * Asks the peer (over the Bluetooth link) to create a Wi-Fi Direct group and returns the
+     * group owner's address once joined, or null to carry on over Bluetooth.
+     */
+    private fun tryWifiUpgrade(out: OutputStream, input: InputStream): String? {
+        try {
+            val ask = JSONObject()
+            ask.put("t", "wifi")
+            writeLine(out, ask)
+            out.flush()
+            val holder = arrayOfNulls<String>(1)
+            val latch = java.util.concurrent.CountDownLatch(1)
+            Thread(Runnable {
+                try { holder[0] = readLine(input) } catch (t: Throwable) {} finally { latch.countDown() }
+            }, "bt-upgrade-rx").apply { isDaemon = true }.start()
+            if (!latch.await(20000, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                QsLog.add("wifi", "no answer to the Wi-Fi request in time")
+                return null
+            }
+            val line = holder[0] ?: return null
+            val r = JSONObject(line)
+            if (r.optString("t") != "wifi" || !r.optBoolean("ok", false)) {
+                QsLog.add("wifi", "peer could not make a Wi-Fi group")
+                return null
+            }
+            val ssid = r.optString("ssid", "")
+            val pass = r.optString("pass", "")
+            if (ssid.isEmpty() || pass.isEmpty()) return null
+            return WifiUpgrade.get(ctx).joinGroup(ssid, pass)
+        } catch (t: Throwable) {
+            QsLog.add("wifi", "upgrade failed: " + t.message)
+            return null
+        }
+    }
+
     private fun openSource(f: JSONObject): InputStream {
         val p = f.optString("path", "")
         if (!p.isEmpty()) return BufferedInputStream(FileInputStream(p), 64 * 1024)
@@ -429,9 +480,28 @@ class TransferManager private constructor(c: Context) {
     fun handleStream(input: InputStream, out: OutputStream, addr: String, closer: () -> Unit) {
         var id: String? = null
         try {
-            val line = readLine(input)
+            var line = readLine(input)
             if (line == null) { closer(); return }
-            val offer = JSONObject(line)
+            var offer = JSONObject(line)
+            if ("wifi" == offer.optString("t", "")) {
+                // The sender wants a Wi-Fi Direct group instead of the slow Bluetooth link.
+                val creds = WifiUpgrade.get(ctx).createGroup()
+                if (creds != null) {
+                    writeLine(out, creds)
+                } else {
+                    val no = JSONObject()
+                    no.put("t", "wifi")
+                    no.put("ok", false)
+                    writeLine(out, no)
+                }
+                out.flush()
+                // If the sender joined the group it will close this link and come back over TCP;
+                // otherwise the offer arrives on this same Bluetooth link.
+                val next = readLine(input)
+                if (next == null) { closer(); return }
+                line = next
+                offer = JSONObject(line)
+            }
             if ("offer" != offer.optString("t", "")) { closer(); return }
 
             val tid = offer.optString("id", newId())
