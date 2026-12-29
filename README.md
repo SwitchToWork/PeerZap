@@ -11,6 +11,20 @@ The UI is built with Jetpack Compose in the PebbleTube design system (Pebble): O
 the sage palette (light, dark and pitch black), flat cards, pills, sheets and the sliding
 tab bar.
 
+## Screenshots
+
+| Share | Devices | Transfers | Files |
+| --- | --- | --- | --- |
+| ![Share](docs/screenshots/share.png) | ![Devices](docs/screenshots/devices.png) | ![Transfers](docs/screenshots/transfers.png) | ![Files](docs/screenshots/files.png) |
+
+| Panel | Settings | About | What's new |
+| --- | --- | --- | --- |
+| ![Panel](docs/screenshots/panel.png) | ![Settings](docs/screenshots/settings.png) | ![About](docs/screenshots/about.png) | ![What's new](docs/screenshots/whats-new.png) |
+
+| Update | Launcher icon |
+| --- | --- |
+| ![Update](docs/screenshots/update.png) | ![Launcher icon variants](docs/screenshots/icon-variants.png) |
+
 ## Build
 
 ```
