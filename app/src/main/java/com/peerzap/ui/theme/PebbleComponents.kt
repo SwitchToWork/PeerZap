@@ -73,14 +73,16 @@ import androidx.compose.runtime.mutableStateOf
  * button, a switch, a nav bar — is a pill.
  */
 object PebbleDim {
-    val card = 28.dp
-    val panel = 22.dp
+    // COUI's metrics: a 16dp gutter, 16dp row padding, 10dp inside a row, 16dp between groups,
+    // and the 24dp continuous corner every COUI surface uses.
+    val card = 24.dp
+    val panel = 24.dp
     val tile = 18.dp
     val pill = 50.dp
-    val gutter = 20.dp
-    val cardPad = 18.dp
+    val gutter = 16.dp
+    val cardPad = 16.dp
     val rowGap = 10.dp
-    val groupGap = 14.dp
+    val groupGap = 16.dp
     /** Room a floating bar takes out of the page, so nothing ends up underneath it. */
     val navClearance = 96.dp
 }
@@ -91,14 +93,12 @@ fun PebblePage(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val pal = pebble
-    val wash = remember(pal.bgTop, pal.bg) {
-        Brush.verticalGradient(listOf(pal.bgTop, pal.bg, pal.bg))
-    }
+    // COUI's page ground: one flat surface, as ColorOS draws it.
+    val colors = com.itos.coui.layout.CouiPageDefaults.themeColors()
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(wash),
+            .background(colors.background),
     ) { content() }
 }
 
@@ -216,16 +216,18 @@ fun PebbleSectionLabel(
     modifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    // COUI's group title: 32dp in from the page edge, in the summary colour.
+    val colors = com.itos.coui.layout.CouiPageDefaults.themeColors()
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 8.dp),
+            .padding(start = 32.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = text,
             style = PebbleType.section,
-            color = pebble.muted,
+            color = colors.summary,
             modifier = Modifier.weight(1f),
         )
         trailing?.invoke()
