@@ -122,17 +122,34 @@ fun PanelScreen(
         wasActive = active
     }
 
-    PebbleSheet(onDismiss = onDismiss) {
-        PanelHeader(
-            title = when {
-                activeRecv.isNotEmpty() -> "Receiving"
-                activeSend.isNotEmpty() -> "Sending"
-                mode == 0 -> if (pending.isEmpty()) "Send a file" else "Send"
-                else -> "Receive"
-            },
-            onDismiss = onDismiss,
-        )
-        Spacer(Modifier.height(14.dp))
+    val panelTitle = when {
+        activeRecv.isNotEmpty() -> "Receiving"
+        activeSend.isNotEmpty() -> "Sending"
+        mode == 0 -> if (pending.isEmpty()) "Send a file" else "Send"
+        else -> "Receive"
+    }
+    // COUI's bottom sheet, arranged the ColorOS way: title in the sheet's own title slot,
+    // the close action in its trailing slot, the body under both.
+    val sheetVisible = remember { mutableStateOf(true) }
+    com.itos.coui.sheet.BottomSheet(
+        visible = sheetVisible,
+        onDismissRequest = { onDismiss() },
+        showDragHandle = true,
+        scrollableContent = false,
+        titleContent = {
+            Text(
+                text = panelTitle,
+                style = PebbleType.sheetTitle,
+                color = com.itos.coui.layout.CouiPageDefaults.themeColors().title,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        trailingButton = com.itos.coui.sheet.CouiSheetButton(
+            onClick = { onDismiss() },
+            label = "Close",
+        ),
+    ) {
 
         PebbleSegmented(
             options = listOf("Send", "Receive"),
