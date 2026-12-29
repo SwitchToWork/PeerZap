@@ -117,26 +117,26 @@ object PeerZap {
         Discovery.get(a).setListener(
             object : Discovery.Listener {
                 override fun onDevicesChanged(devices: JSONArray) {
-                    refresh()
+                    uiHandler.post { refresh() }
                 }
             },
         )
         TransferManager.get(a).setListener(
             object : TransferManager.Listener {
                 override fun onTransfersChanged(active: JSONArray) {
-                    refresh()
+                    uiHandler.post { refresh() }
                 }
 
                 override fun onHistoryChanged(history: JSONArray) {
-                    refresh()
+                    uiHandler.post { refresh() }
                 }
 
                 override fun onIncoming(rec: JSONObject) {
-                    refresh()
+                    uiHandler.post { refresh() }
                 }
 
                 override fun onToast(text: String) {
-                    toast(text)
+                    uiHandler.post { toast(text) }
                 }
             },
         )
@@ -253,7 +253,8 @@ object PeerZap {
             } else if (st.strictMode()) {
                 uiHandler.postDelayed(stopWhenStillHidden, 1500)
             }
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            QsLog.add("engine", "setUiVisible(" + v + ") failed: " + t.message)
         }
     }
 
@@ -295,8 +296,16 @@ object PeerZap {
         } catch (_: Throwable) {
         }
         val wasUp = Discovery.get(app).isRunning() && TransferManager.get(app).isRunning()
-        Discovery.get(app).start()
-        TransferManager.get(app).start()
+        try {
+            Discovery.get(app).start()
+        } catch (t: Throwable) {
+            QsLog.add("engine", "discovery start failed: " + t.message)
+        }
+        try {
+            TransferManager.get(app).start()
+        } catch (t: Throwable) {
+            QsLog.add("engine", "transfer server start failed: " + t.message)
+        }
         if (!wasUp) {
             QsLog.add("engine", "engine up (discovery " + Discovery.get(app).isRunning() +
                 ", server " + TransferManager.get(app).isRunning() + ")")
@@ -385,6 +394,12 @@ object PeerZap {
 
     // --------------------------------------------------------------- transfers
 
+    fun hasPending(): Boolean = try {
+        TransferManager.get(app).pendingFiles().length() > 0
+    } catch (_: Throwable) {
+        pending.isNotEmpty()
+    }
+
     fun sendTo(deviceId: String): String? {
         val dev = Discovery.get(app).deviceById(deviceId)
         if (dev == null) {
@@ -447,8 +462,9 @@ object PeerZap {
     }
 
     fun removePending(index: Int) {
+        val live = toList(TransferManager.get(app).pendingFiles())
         val arr = JSONArray()
-        pending.forEachIndexed { i, o -> if (i != index) arr.put(o) }
+        live.forEachIndexed { i, o -> if (i != index) arr.put(o) }
         TransferManager.get(app).setPendingFiles(arr)
         refresh()
     }
@@ -514,7 +530,7 @@ object PeerZap {
             val port = dev.optInt("port")
             if (ip.isEmpty() || port <= 0) return "no-address"
             val peerName = dev.optString("name", "Quick Share device")
-            val pend = pending
+            val pend = toList(TransferManager.get(app).pendingFiles())
             if (pend.isEmpty()) return "no-files"
 
             val entries = ArrayList<QsSender.Entry>()
@@ -658,7 +674,7 @@ object PeerZap {
             }
             val direct = qsDirect ?: return "not-found"
             val dev = direct.deviceById(deviceId) ?: return "not-found"
-            if (pending.isEmpty()) return "no-files"
+            if (TransferManager.get(app).pendingFiles().length() == 0) return "no-files"
             direct.connect(
                 deviceId,
                 Runnable {

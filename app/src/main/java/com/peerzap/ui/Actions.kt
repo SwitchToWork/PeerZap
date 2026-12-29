@@ -11,7 +11,7 @@ import org.json.JSONObject
 fun sendToDevice(d: JSONObject) {
     val id = d.s("id")
     val name = d.s("name", "device").ifEmpty { "device" }
-    if (PeerZap.pending.isEmpty()) {
+    if (!PeerZap.hasPending()) {
         PeerZap.toast("Choose files first")
         return
     }

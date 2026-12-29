@@ -27,6 +27,13 @@ class MainActivity : ComponentActivity() {
     private val pickFiles =
         registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
             if (uris.isNotEmpty()) {
+                // Keep the read grant: a transfer can outlive this activity.
+                for (u in uris) {
+                    try {
+                        contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    } catch (_: Throwable) {
+                    }
+                }
                 PeerZap.setPendingUris(uris)
                 PeerZap.toast("${uris.size} file(s) ready to send")
             }

@@ -114,6 +114,7 @@ class Store(c: Context) {
         val a = accent()
         // a custom accent is already a hex value - use it as-is
         if (a != null && a.startsWith("#") && a.length == 7) return a
+        if ("sage" == a) return "#4C6B2F"
         if ("purple" == a) return "#8B5CF6"
         if ("green" == a) return "#12B76A"
         if ("pink" == a) return "#EC4899"

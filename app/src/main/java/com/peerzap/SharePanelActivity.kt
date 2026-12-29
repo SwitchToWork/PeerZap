@@ -37,6 +37,12 @@ class SharePanelActivity : ComponentActivity() {
     private val pickFiles =
         registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris: List<Uri> ->
             if (uris.isNotEmpty()) {
+                for (u in uris) {
+                    try {
+                        contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    } catch (_: Throwable) {
+                    }
+                }
                 PeerZap.setPendingUris(uris)
             }
         }
