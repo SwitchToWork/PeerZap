@@ -15,7 +15,8 @@ android {
 
     defaultConfig {
         applicationId = "com.peerzap"
-        minSdk = 24
+        // COUI-Kit (ColorOS 17 look) needs Android 12.
+        minSdk = 31
         targetSdk = 34
         // The public version restarts at 1.0.0 with the native rewrite. versionCode must keep
         // climbing, so it continues from the last web build (94).
@@ -79,6 +80,9 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)
+    // COUI-Kit: the ColorOS 17 design system the whole UI is now built on.
+    implementation("io.github.itoseo:coui:17.0.3")
+    implementation("io.github.itoseo:coui-material3:17.0.3")
     implementation(libs.androidx.material.icons.extended)
     debugImplementation(libs.androidx.compose.ui.tooling)
 

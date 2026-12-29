@@ -139,7 +139,12 @@ fun pebbleTypography(family: FontFamily): Typography {
  */
 @Composable
 fun PeerZapTheme(pal: PebblePal, content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalPebblePal provides pal) {
+    CompositionLocalProvider(
+        LocalPebblePal provides pal,
+        // COUI-Kit does not guess light/dark from a custom palette — the app's own theme
+        // choice is handed to it here.
+        com.itos.coui.LocalCouiDarkTheme provides pal.dark,
+    ) {
         MaterialTheme(
             colorScheme = pal.toColorScheme(),
             typography = pebbleTypography(PebbleFontFamily),

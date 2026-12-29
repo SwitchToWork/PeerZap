@@ -41,6 +41,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.runtime.mutableStateOf
 
 /** Pebble's motion, in one place: the same springs Uplixa's panel uses. */
 object NavigationMotion {
@@ -70,83 +74,16 @@ fun PebbleSheet(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val pal = pebble
-    val scope = rememberCoroutineScope()
-    // 0 is up and open, 1 is down and gone; the panel is translated by this much of its own height.
-    val progress = remember { Animatable(1f) }
-    var sheetHeightPx by remember { mutableIntStateOf(1) }
-    var dragPx by remember { mutableFloatStateOf(0f) }
-
-    fun close() {
-        scope.launch {
-            progress.animateTo(1f, androidx.compose.animation.core.tween(200))
-            onDismiss()
-        }
-    }
-
-    LaunchedEffect(Unit) { progress.animateTo(0f, NavigationMotion.Sheet) }
-    BackHandler(enabled = true) { close() }
-
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        // The scrim darkens; it does not lighten. Using ink here turned a black page grey in dark
-        // palettes, which read as the theme not applying at all.
-        val scrimAlpha = (1f - progress.value) * if (pal.dark) 0.62f else 0.45f
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background((if (pal.dark) Color.Black else pal.ink).copy(alpha = scrimAlpha))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = { close() },
-                ),
-        )
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .onSizeChanged { sheetHeightPx = it.height.coerceAtLeast(1) }
-                .graphicsLayer {
-                    translationY = progress.value * sheetHeightPx + dragPx
-                }
-                .pointerInput(sheetHeightPx) {
-                    detectVerticalDragGestures(
-                        onVerticalDrag = { change, dy ->
-                            change.consume()
-                            dragPx = (dragPx + dy).coerceAtLeast(0f)
-                        },
-                        onDragEnd = {
-                            if (dragPx > sheetHeightPx * DISMISS_FRACTION) close() else dragPx = 0f
-                        },
-                        onDragCancel = { dragPx = 0f },
-                    )
-                }
-                .heightIn(max = maxHeight * 0.92f)
-                .clip(RoundedCornerShape(topStart = PebbleDim.card, topEnd = PebbleDim.card))
-                .background(pal.card)
-                .padding(bottom = 10.dp),
-        ) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = 10.dp, bottom = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    Modifier
-                        .size(width = 40.dp, height = 4.dp)
-                        .clip(CircleShape)
-                        .background(pal.hair),
-                )
-            }
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = PebbleDim.gutter),
-                content = content,
-            )
-        }
+    // COUI's bottom sheet: ColorOS's material, drag handle, drag-down to dismiss, back to close.
+    val visible = remember { mutableStateOf(true) }
+    com.itos.coui.sheet.BottomSheet(
+        modifier = modifier,
+        visible = visible,
+        onDismissRequest = { onDismiss() },
+        showDragHandle = true,
+        scrollableContent = false,
+    ) {
+        content()
     }
 }
 

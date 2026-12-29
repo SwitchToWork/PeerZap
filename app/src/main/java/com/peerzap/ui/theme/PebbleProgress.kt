@@ -41,6 +41,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.peerzap.ui.components.pressScale
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.ColumnScope
 
 /**
  * A thick progress bar that eases towards its target.
@@ -57,6 +60,18 @@ fun PebbleProgressBar(
     track: Color = pebble.seg,
     height: Dp = 10.dp,
 ) {
+    // COUI's progress bar (the conic-glow one) from Android 13; the spring bar below that.
+    if (android.os.Build.VERSION.SDK_INT >= 33) {
+        com.itos.coui.progressbar.ProgressBar(
+            modifier = modifier.fillMaxWidth(),
+            progress = progress.coerceIn(0f, 1f),
+            playing = true,
+            color = color,
+            trackColor = track,
+            thickness = height,
+        )
+        return
+    }
     val animated by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
         animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessLow),
@@ -163,28 +178,20 @@ fun PebbleSecondaryButton(
     enabled: Boolean = true,
     icon: ImageVector? = null,
 ) {
-    val pal = pebble
-    val interaction = remember { MutableInteractionSource() }
-    Row(
-        modifier = modifier
-            .height(52.dp)
-            .clip(RoundedCornerShape(PebbleDim.pill))
-            .background(pal.chip)
-            .pressScale(interaction)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                enabled = enabled,
-                onClick = onClick,
-            )
-            .padding(horizontal = 18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
+    com.itos.coui.button.Button(
+        modifier = modifier.fillMaxWidth(),
+        onClick = onClick,
+        enabled = enabled,
+        style = com.itos.coui.button.CouiButtonStyle.Secondary,
     ) {
         if (icon != null) {
-            Icon(icon, null, tint = pal.ink, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
+            com.itos.coui.icon.Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(6.dp))
         }
-        Text(text, style = PebbleType.pill, color = pal.ink, maxLines = 1)
+        Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

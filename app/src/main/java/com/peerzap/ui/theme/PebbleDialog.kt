@@ -20,6 +20,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.ColumnScope
 
 /** Pebble's dialog: a rounded card over a dim scrim, a title, a block of text, and up to two pills. */
 @Composable
@@ -31,40 +38,23 @@ fun PebbleDialog(
     onDismiss: () -> Unit,
     dismissText: String? = "Cancel",
 ) {
-    val pal = pebble
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(PebbleDim.card))
-                .background(pal.card)
-                .padding(20.dp),
-        ) {
-            Text(title, style = PebbleType.sheetTitle, color = pal.ink)
-            Spacer(Modifier.height(10.dp))
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 320.dp)
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                Text(body, style = PebbleType.body, color = pal.muted)
-            }
-            Spacer(Modifier.height(16.dp))
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (dismissText != null) {
-                    Box(Modifier.weight(1f)) {
-                        PebbleSecondaryButton(dismissText, onDismiss, Modifier.fillMaxWidth())
-                    }
-                }
-                Box(Modifier.weight(1f)) {
-                    PebblePrimaryButton(confirmText, onConfirm, Modifier.fillMaxWidth())
-                }
-            }
-        }
-    }
+    // COUI's dialog: a card with the confirm action in the accent and the dismiss under it.
+    val visible = remember { mutableStateOf(true) }
+    com.itos.coui.dialog.Dialog(
+        visible = visible,
+        onDismissRequest = onDismiss,
+        title = title,
+        message = body,
+        confirmAction = com.itos.coui.dialog.CouiDialogAction(confirmText, {
+            onConfirm()
+            visible.value = false
+        }),
+        dismissAction = dismissText?.let {
+            com.itos.coui.dialog.CouiDialogAction(it, {
+                onDismiss()
+                visible.value = false
+            })
+        },
+        placement = com.itos.coui.dialog.CouiDialogPlacement.Center,
+    )
 }
