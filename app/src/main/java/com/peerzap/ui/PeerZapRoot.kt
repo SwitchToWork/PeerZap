@@ -119,10 +119,25 @@ fun PeerZapRoot(
                     )
                 }
             } else {
-                Scaffold(
+                // COUI's Scaffold feeds the bottom bar its backdrop, so the bar is COUI's
+                // floating capsule on Android 14+, and the app's own capsule below that.
+                com.itos.coui.layout.Scaffold(
                     containerColor = pal.bg,
                     bottomBar = {
-                        PebbleBottomBar(selected = tab, onSelect = { tab = it })
+                        if (android.os.Build.VERSION.SDK_INT >= 34) {
+                            com.itos.coui.navigation.NavigationBar(
+                                items = PeerZapTab.entries.map {
+                                    com.itos.coui.navigation.CouiNavigationItem(
+                                        title = it.label,
+                                        icon = it.icon,
+                                    )
+                                },
+                                selectedIndex = tab.ordinal,
+                                onSelection = { tab = PeerZapTab.entries[it] },
+                            )
+                        } else {
+                            PebbleBottomBar(selected = tab, onSelect = { tab = it })
+                        }
                     },
                 ) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding)) {
